@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { getSiteSettings } from "@/lib/settings/queries";
 import { enquirySteps, services, trustPoints } from "@/config/content";
@@ -67,6 +68,25 @@ export default async function AboutPage() {
             ))}
           </dl>
         </aside>
+      </section>
+
+      <section aria-labelledby="workshop-heading" className="container-page py-16">
+        <SectionHeading
+          eyebrow="Behind the scenes"
+          title="Crafted by hand, mounted to last"
+          description="Every trophy is finished on a hand-selected wooden plaque in our own workshop."
+        />
+        <h2 id="workshop-heading" className="sr-only">Our workshop</h2>
+        <div className="mt-10 grid gap-4 sm:grid-cols-2">
+          {[
+            { src: "/images/site/workshop-plaques.jpg", alt: "Walls of hand-finished wooden trophy plaques in different woods and shapes" },
+            { src: "/images/site/workshop-plaques-2.jpg", alt: "Rows of walnut, oak and olive wood display plaques in the workshop" },
+          ].map((img) => (
+            <div key={img.src} className="relative aspect-[4/3] overflow-hidden rounded-2xl shadow-lg shadow-ink/15">
+              <Image src={img.src} alt={img.alt} fill loading="lazy" sizes="(min-width: 640px) 50vw, 100vw" className="object-cover" />
+            </div>
+          ))}
+        </div>
       </section>
 
       <section aria-labelledby="values-heading" className="soft-surface py-16">

@@ -1,5 +1,6 @@
+import Image from "next/image";
 import Link from "next/link";
-import { Feather, Mail, MapPin, Phone } from "lucide-react";
+import { Mail, MapPin, Phone } from "lucide-react";
 import { siteConfig } from "@/config/site";
 import { getSiteSettings } from "@/lib/settings/queries";
 import { getCategoriesWithCounts } from "@/lib/catalog/queries";
@@ -19,8 +20,8 @@ export async function SiteFooter() {
       <div className="container-page grid gap-10 py-16 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <Link href="/" className="flex items-center gap-3 text-white">
-            <span className="inline-flex size-10 items-center justify-center rounded-lg bg-moss">
-              <Feather className="size-5" aria-hidden />
+            <span className="inline-flex size-11 items-center justify-center rounded-lg bg-white">
+              <Image src="/images/brand/stag-mark.png" alt="" width={40} height={32} className="h-7 w-auto" />
             </span>
             <span className="text-lg font-semibold tracking-tight">{settings.siteName}</span>
           </Link>

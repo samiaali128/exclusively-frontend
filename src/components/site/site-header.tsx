@@ -1,8 +1,9 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { Feather, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { buttonClasses } from "@/components/ui/button";
 import { NavLinks } from "./nav-links";
 
@@ -13,9 +14,7 @@ export function SiteHeader({ whatsappHref, siteName }: { whatsappHref: string | 
     <header className="sticky top-0 z-30 border-b border-ink/10 bg-white/90 shadow-sm backdrop-blur-md">
       <div className="container-page flex h-16 items-center justify-between gap-6 sm:h-[72px]">
         <Link href="/" className="flex items-center gap-3" onClick={() => setOpen(false)}>
-          <span className="inline-flex size-10 items-center justify-center rounded-xl bg-gradient-to-br from-moss to-[#b0394a] text-white shadow-md shadow-moss/30">
-            <Feather className="size-5" aria-hidden />
-          </span>
+          <Image src="/images/brand/stag-mark.png" alt="" width={50} height={40} priority className="h-10 w-auto" />
           <span className="leading-tight">
             <span className="block text-base font-semibold tracking-tight sm:text-lg">{siteName}</span>
             <span className="hidden text-[0.6875rem] tracking-wide text-stone uppercase sm:block">

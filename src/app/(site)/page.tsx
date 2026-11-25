@@ -122,9 +122,14 @@ export default async function HomePage() {
                   </span>
                 </Link>
               ) : (
-                <div className="topo-light flex h-full items-center justify-center">
-                  <Feather className="size-20 text-white/25" aria-hidden />
-                </div>
+                <Image
+                  src="/images/site/lion-display.jpg"
+                  alt="A mounted lion on a wooden display base"
+                  fill
+                  priority
+                  sizes="(min-width: 1024px) 32vw, 80vw"
+                  className="-scale-x-100 object-cover object-[88%_30%]"
+                />
               )}
             </div>
             {heroSecond && (
@@ -330,23 +335,26 @@ export default async function HomePage() {
         <div className="reveal relative mx-auto w-full max-w-md lg:max-w-none">
           <div className="arch absolute inset-0 -translate-x-4 translate-y-4 border border-moss/30" aria-hidden />
           <div className="arch relative aspect-[4/5] overflow-hidden bg-gradient-to-br from-moss to-moss-dark shadow-2xl shadow-ink/25">
-            {storyImages[0] ? (
-              <Image src={storyImages[0]} alt="" fill loading="lazy" sizes="(min-width: 1024px) 40vw, 90vw" className="object-cover" />
-            ) : (
-              <div className="topo-light flex h-full items-center justify-center">
-                <Feather className="size-20 text-white/30" aria-hidden />
-              </div>
-            )}
+            <Image
+              src={storyImages[0] ?? "/images/site/showroom-peacock.jpg"}
+              alt={storyImages[0] ? "" : "A mounted peacock displayed in an elegant showroom"}
+              fill
+              loading="lazy"
+              sizes="(min-width: 1024px) 40vw, 90vw"
+              className="object-cover"
+            />
           </div>
           {storyImages[1] && (
             <div className="absolute -right-4 -bottom-8 aspect-square w-36 overflow-hidden rounded-2xl shadow-xl ring-8 ring-white sm:w-48">
               <Image src={storyImages[1]} alt="" fill loading="lazy" sizes="192px" className="object-cover" />
             </div>
           )}
-          <div className="absolute top-10 -right-3 hidden rounded-xl bg-white px-4 py-3 shadow-xl sm:block">
-            <p className="text-2xl font-bold text-moss">{all.length}+</p>
-            <p className="text-xs text-stone">pieces catalogued</p>
-          </div>
+          {all.length > 0 && (
+            <div className="absolute top-10 -right-3 hidden rounded-xl bg-white px-4 py-3 shadow-xl sm:block">
+              <p className="text-2xl font-bold text-moss">{all.length}+</p>
+              <p className="text-xs text-stone">pieces catalogued</p>
+            </div>
+          )}
         </div>
 
         <div className="reveal">
