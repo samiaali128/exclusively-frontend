@@ -16,6 +16,7 @@ export const siteConfig = {
   nav: [
     { href: "/", label: "Home" },
     { href: "/products", label: "Collection" },
+    { href: "/gallery", label: "Gallery" },
     { href: "/about", label: "About" },
     { href: "/contact", label: "Contact" },
   ],
