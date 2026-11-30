@@ -332,3 +332,4 @@ Run `npm run build && npm run start` behind a reverse proxy. If you run several 
 - Fill in **Dashboard → Settings** (WhatsApp number, contact details, currency, hours).
 - Replace or review the copy in `src/config/content.ts` and the About page, and have the Privacy Policy wording (`src/app/(site)/privacy-policy/page.tsx`) reviewed for your jurisdiction.
 - Add a real favicon at `src/app/favicon.ico`. The current one is the Next.js default.
+
