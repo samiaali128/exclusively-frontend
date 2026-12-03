@@ -147,6 +147,45 @@ export type Database = {
           },
         ];
       };
+      gallery_images: {
+        Row: {
+          id: string;
+          public_id: string;
+          width: number | null;
+          height: number | null;
+          format: string | null;
+          bytes: number | null;
+          title: string;
+          label: string;
+          sort_order: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          public_id: string;
+          width?: number | null;
+          height?: number | null;
+          format?: string | null;
+          bytes?: number | null;
+          title?: string;
+          label?: string;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          public_id?: string;
+          width?: number | null;
+          height?: number | null;
+          format?: string | null;
+          bytes?: number | null;
+          title?: string;
+          label?: string;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
       site_settings: {
         Row: {
           id: boolean;
@@ -200,6 +239,7 @@ export type Database = {
     Functions: {
       is_manager: { Args: Record<string, never>; Returns: boolean };
       set_primary_product_image: { Args: { p_image_id: string }; Returns: undefined };
+      reorder_gallery_images: { Args: { p_image_ids: string[] }; Returns: undefined };
       reorder_product_images: {
         Args: { p_product_id: string; p_image_ids: string[] };
         Returns: undefined;

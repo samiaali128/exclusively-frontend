@@ -1,6 +1,8 @@
 import { cloudinaryUrl } from "@/lib/cloudinary/shared";
 import type {
   CategorySummary,
+  GalleryImage,
+  GalleryImageRow,
   Product,
   ProductImage,
   ProductImageRow,
@@ -53,5 +55,18 @@ export function mapProduct(row: ProductQueryRow): Product {
     category: row.category,
     images: ordered,
     primaryImage: primary,
+  };
+}
+
+export function mapGalleryImage(row: GalleryImageRow): GalleryImage {
+  return {
+    id: row.id,
+    publicId: row.public_id,
+    url: cloudinaryUrl(row.public_id),
+    width: row.width,
+    height: row.height,
+    title: row.title,
+    label: row.label,
+    sortOrder: row.sort_order,
   };
 }

@@ -1,11 +1,11 @@
 import "server-only";
 import { createServerSupabase } from "@/lib/supabase/server";
-import { mapProduct, PRODUCT_SELECT, type ProductQueryRow } from "@/lib/catalog/mappers";
+import { mapGalleryImage, mapProduct, PRODUCT_SELECT, type ProductQueryRow } from "@/lib/catalog/mappers";
 import { mapSettings } from "@/lib/settings/mappers";
 import { requireManager } from "./auth";
 import type { SiteSettings } from "@/types/settings";
 import { defaultSettings } from "@/config/site";
-import type { Category, Product } from "@/types/catalog";
+import type { Category, GalleryImage, Product } from "@/types/catalog";
 
 /** Dashboard reads: uncached, run with the manager's session (sees unpublished rows). */
 
@@ -100,4 +100,20 @@ export async function adminGetSettings(): Promise<SiteSettings> {
   const { data, error } = await supabase.from("site_settings").select("*").eq("id", true).maybeSingle();
   if (error) throw new Error(`Failed to load settings: ${error.message}`);
   return data ? mapSettings(data) : defaultSettings;
+}
+
+/** Gallery photos for the dashboard. `setupNeeded` is true when the gallery_images table does not exist yet. */
+export async function adminListGalleryImages(): Promise<{ images: GalleryImage[]; setupNeeded: boolean }> {
+  await requireManager();
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase
+    .from("gallery_images")
+    .select("*")
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true });
+  if (error) {
+    if (error.code === "42P01" || error.code === "PGRST205") return { images: [], setupNeeded: true };
+    throw new Error(`Failed to load gallery images: ${error.message}`);
+  }
+  return { images: data.map(mapGalleryImage), setupNeeded: false };
 }

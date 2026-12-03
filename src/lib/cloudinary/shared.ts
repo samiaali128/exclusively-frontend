@@ -5,6 +5,7 @@
 
 export const CLOUDINARY_ROOT_FOLDER = "exclusively-taxidermy";
 export const CATEGORY_FOLDER = `${CLOUDINARY_ROOT_FOLDER}/categories`;
+export const GALLERY_FOLDER = `${CLOUDINARY_ROOT_FOLDER}/gallery`;
 export const ALLOWED_FORMATS = ["jpg", "jpeg", "png", "webp", "avif"] as const;
 export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
@@ -19,7 +20,7 @@ export const productFolder = (productId: string) => `${CLOUDINARY_ROOT_FOLDER}/p
 
 /** Public IDs this app is allowed to create or delete. */
 const OWNED_PUBLIC_ID = new RegExp(
-  `^${CLOUDINARY_ROOT_FOLDER}/(products/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|categories)/[A-Za-z0-9_-]{1,100}$`,
+  `^${CLOUDINARY_ROOT_FOLDER}/(products/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|categories|gallery)/[A-Za-z0-9_-]{1,100}$`,
   "i",
 );
 
@@ -33,6 +34,10 @@ export function isProductPublicId(value: unknown, productId: string): value is s
 
 export function isCategoryPublicId(value: unknown): value is string {
   return isOwnedPublicId(value) && value.startsWith(`${CATEGORY_FOLDER}/`);
+}
+
+export function isGalleryPublicId(value: unknown): value is string {
+  return isOwnedPublicId(value) && value.startsWith(`${GALLERY_FOLDER}/`);
 }
 
 /**

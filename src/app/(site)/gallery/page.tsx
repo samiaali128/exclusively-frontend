@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { getPublishedProducts } from "@/lib/catalog/queries";
+import { getGalleryImages, getPublishedProducts } from "@/lib/catalog/queries";
+import { GALLERY_MIN } from "@/config/gallery";
 import { getSiteSettings } from "@/lib/settings/queries";
 import { PageHeader } from "@/components/site/page-header";
 import { CtaBanner } from "@/components/site/sections";
@@ -46,31 +47,50 @@ const WORKSHOP: GalleryItem[] = [
 ];
 
 export default async function GalleryPage() {
-  const products = await getPublishedProducts();
+  const [uploaded, products] = await Promise.all([getGalleryImages(), getPublishedProducts()]);
 
-  const productItems: GalleryItem[] = products.flatMap((p) =>
-    p.images.map((img) => ({
-      id: img.id,
-      src: img.url,
-      alt: img.alt,
-      width: img.width ?? 800,
-      height: img.height ?? 1000,
-      title: p.name,
-      group: p.category?.name ?? "Collection",
-      href: `/products/${p.slug}`,
-    })),
-  );
+  // Photos uploaded by the manager in the dashboard always lead the gallery.
+  const items: GalleryItem[] = uploaded.map((img) => ({
+    id: img.id,
+    src: img.url,
+    alt: img.title || "Photo from the Exclusively Taxidermy gallery",
+    width: img.width ?? 800,
+    height: img.height ?? 1000,
+    title: img.title,
+    group: img.label || "Gallery",
+  }));
 
-  // Interleave workshop photos through the product photos so the grid feels mixed.
-  const items: GalleryItem[] = [];
-  const rest = [...WORKSHOP];
-  productItems.forEach((it, i) => {
-    items.push(it);
-    if ((i + 1) % 5 === 0 && rest.length) items.push(rest.shift()!);
-  });
-  items.push(...rest);
+  // A masonry layout needs a minimum number of photos to look balanced. If the manager has
+  // uploaded fewer, top it up with catalogue photos and workshop shots.
+  const missing = GALLERY_MIN - items.length;
+  if (missing > 0) {
+    const productItems: GalleryItem[] = products.flatMap((p) =>
+      p.images.map((img) => ({
+        id: img.id,
+        src: img.url,
+        alt: img.alt,
+        width: img.width ?? 800,
+        height: img.height ?? 1000,
+        title: p.name,
+        group: p.category?.name ?? "Collection",
+        href: `/products/${p.slug}`,
+      })),
+    );
 
-  const groups = [...new Set(items.map((i) => i.group))];
+    // Interleave workshop photos through the product photos so the grid feels mixed.
+    const filler: GalleryItem[] = [];
+    const rest = [...WORKSHOP];
+    productItems.forEach((it, i) => {
+      filler.push(it);
+      if ((i + 1) % 5 === 0 && rest.length) filler.push(rest.shift()!);
+    });
+    filler.push(...rest);
+    items.push(...filler.slice(0, missing));
+  }
+
+  const groupNames = [...new Set(items.map((i) => i.group))];
+  // Filter buttons only make sense when there is more than one group.
+  const groups = groupNames.length > 1 ? groupNames : [];
 
   return (
     <>

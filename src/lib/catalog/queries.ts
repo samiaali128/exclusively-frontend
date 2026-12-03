@@ -3,8 +3,8 @@ import { cacheLife, cacheTag } from "next/cache";
 import { createPublicClient } from "@/lib/supabase/public";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { CATALOG_TAG } from "./tags";
-import { mapProduct, PRODUCT_SELECT, type ProductQueryRow } from "./mappers";
-import type { Category, Product } from "@/types/catalog";
+import { mapGalleryImage, mapProduct, PRODUCT_SELECT, type ProductQueryRow } from "./mappers";
+import type { Category, GalleryImage, Product } from "@/types/catalog";
 
 /**
  * Public catalogue reads. Each function is cached with `'use cache'` and tagged
@@ -96,4 +96,27 @@ export async function getCategoriesWithCounts(): Promise<(Category & { productCo
   return categories
     .map((c) => ({ ...c, productCount: counts.get(c.id) ?? 0 }))
     .filter((c) => c.productCount > 0);
+}
+
+/**
+ * Photos the manager uploaded for the public gallery, in display order.
+ * Returns [] if the table has not been created yet, so the gallery falls back to catalogue photos.
+ */
+export async function getGalleryImages(): Promise<GalleryImage[]> {
+  "use cache";
+  catalogCache();
+  if (!isSupabaseConfigured) return [];
+
+  const { data, error } = await createPublicClient()
+    .from("gallery_images")
+    .select("*")
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true })
+    .limit(200);
+
+  if (error) {
+    if (error.code === "42P01" || error.code === "PGRST205") return [];
+    throw new Error(`Failed to load gallery images: ${error.message}`);
+  }
+  return data.map(mapGalleryImage);
 }

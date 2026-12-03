@@ -3,6 +3,20 @@ import type { Tables } from "./database";
 export type Category = Tables<"categories">;
 export type ProductRow = Tables<"products">;
 export type ProductImageRow = Tables<"product_images">;
+export type GalleryImageRow = Tables<"gallery_images">;
+
+/** A photo uploaded by the manager for the public masonry gallery. */
+export type GalleryImage = {
+  id: string;
+  publicId: string;
+  /** Base Cloudinary delivery URL (transformations are added by the image loader). */
+  url: string;
+  width: number | null;
+  height: number | null;
+  title: string;
+  label: string;
+  sortOrder: number;
+};
 
 export type ProductImage = {
   id: string;
