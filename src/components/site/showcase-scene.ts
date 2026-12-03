@@ -10,6 +10,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
  *   2. the dome lifts away and the piece turns
  *   3. the camera settles and the piece hovers
  *   4. the pedestal sinks, a padded crate rises, the piece tilts onto its back and lowers in, the lid closes
+ *   5. the crate lifts, a delivery truck drives in beneath it, the crate lowers onto the bed, and the truck drives away
  *
  * The model is any glTF file (see `modelUrl`); the stand, dome and crate are built procedurally.
  */
@@ -29,9 +30,12 @@ type Options = {
   label?: string;
   /** Raw scroll progress through the section, 0..1. */
   getProgress: () => number;
-  /** Called every frame with the smoothed progress and the chapter position (0..3). */
-  onFrame: (progress: number, chapterPos: number) => void;
+  /** Called every frame with the smoothed progress, the chapter position (0..4) and the callout pins. */
+  onFrame: (progress: number, chapterPos: number, pins: ShowcasePin[]) => void;
 };
+
+/** A callout anchored to a point on the 3D piece: screen position in CSS px (relative to the stage) and opacity 0..1. */
+export type ShowcasePin = { x: number; y: number; o: number };
 
 const TAU = Math.PI * 2;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
@@ -176,6 +180,85 @@ function makeSprite(inner: string, outer: string) {
   return tex;
 }
 
+/** Paper "certificate of provenance" shown beside the piece. */
+function makeCertificateTexture() {
+  const c = document.createElement("canvas");
+  c.width = 640;
+  c.height = 460;
+  const g = c.getContext("2d")!;
+  const paper = g.createLinearGradient(0, 0, 640, 460);
+  paper.addColorStop(0, "#f8f1e2");
+  paper.addColorStop(1, "#ecdfc4");
+  g.fillStyle = paper;
+  g.fillRect(0, 0, 640, 460);
+  g.strokeStyle = "#8a2433";
+  g.lineWidth = 8;
+  g.strokeRect(18, 18, 604, 424);
+  g.strokeStyle = "#c9a24e";
+  g.lineWidth = 2;
+  g.strokeRect(34, 34, 572, 392);
+  g.fillStyle = "#3a1f14";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.font = "700 40px Georgia, serif";
+  g.fillText("CERTIFICATE", 320, 96);
+  g.font = "600 30px Georgia, serif";
+  g.fillText("OF PROVENANCE", 320, 142);
+  g.fillStyle = "#c9a24e";
+  g.fillRect(190, 172, 260, 3);
+  g.fillStyle = "#5a4636";
+  g.font = "400 24px Georgia, serif";
+  g.fillText("Ethically sourced · Fully documented", 320, 214);
+  g.fillText("Piece No. 0427", 320, 252);
+  g.strokeStyle = "#3a1f14";
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(90, 360);
+  g.bezierCurveTo(130, 300, 170, 400, 210, 340);
+  g.bezierCurveTo(240, 300, 260, 380, 300, 350);
+  g.stroke();
+  g.fillRect(90, 384, 220, 2);
+  g.font = "400 16px Georgia, serif";
+  g.fillStyle = "#5a4636";
+  g.fillText("AUTHORISED SIGNATURE", 200, 404);
+  // wax seal
+  const seal = g.createRadialGradient(510, 350, 6, 510, 350, 58);
+  seal.addColorStop(0, "#b3354a");
+  seal.addColorStop(1, "#6a1624");
+  g.fillStyle = seal;
+  g.beginPath();
+  g.arc(510, 350, 56, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = "#e6bd78";
+  g.lineWidth = 4;
+  g.beginPath();
+  g.arc(510, 350, 42, 0, Math.PI * 2);
+  g.stroke();
+  g.fillStyle = "#e6bd78";
+  g.font = "700 40px Georgia, serif";
+  g.fillText("ET", 510, 352);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/** Horizontal fade (transparent at both ends) so the road dissolves into the dark instead of ending abruptly. */
+function makeRoadFade() {
+  const c = document.createElement("canvas");
+  c.width = 512;
+  c.height = 4;
+  const g = c.getContext("2d")!;
+  const grad = g.createLinearGradient(0, 0, 512, 0);
+  grad.addColorStop(0, "#000");
+  grad.addColorStop(0.28, "#fff");
+  grad.addColorStop(0.72, "#fff");
+  grad.addColorStop(1, "#000");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 512, 4);
+  return new THREE.CanvasTexture(c);
+}
+
 /* ------------------------------------------------------------------- scene */
 
 export async function createShowcaseScene({
@@ -244,6 +327,9 @@ export async function createShowcaseScene({
   /** Everything that moves as one (stage offset, scale, pointer tilt). */
   const stage = new THREE.Group();
   scene.add(stage);
+  /** The piece, its crate and the lid: they travel together once the lid is on. */
+  const rig = new THREE.Group();
+  stage.add(rig);
 
   /* ---------- pedestal ---------- */
   const pedestal = new THREE.Group();
@@ -284,7 +370,7 @@ export async function createShowcaseScene({
   const pivot = new THREE.Group(); // rotates about the model's centre
   pivot.rotation.order = "YXZ";
   pivot.add(inner);
-  stage.add(pivot);
+  rig.add(pivot);
   const STAND_Y = SURFACE + (size.y * k) / 2;
 
   /* ---------- glass dome ---------- */
@@ -323,15 +409,83 @@ export async function createShowcaseScene({
   addBox(WALL, CH, CD, -CW / 2 + WALL / 2, CH / 2, 0, crateWood);
   addBox(CW - WALL * 2 - 0.02, 0.04, CD - WALL * 2 - 0.02, 0, FLOOR + 0.02, 0, felt);
   for (const x of [-0.6, 0.6]) addBox(0.1, CH + 0.02, CD + 0.02, x, CH / 2, 0, strapMat);
-  stage.add(crate);
+  rig.add(crate);
 
   const lidTex = track(makeLidTexture(label));
   const lidTop = track(new THREE.MeshStandardMaterial({ map: lidTex, roughness: 0.8, metalness: 0, envMapIntensity: 0.3 }));
   const lid = new THREE.Mesh(track(new THREE.BoxGeometry(CW + 0.1, 0.1, CD + 0.1)), [
     crateWood, crateWood, lidTop, crateWood, crateWood, crateWood,
   ]);
-  stage.add(lid);
+  rig.add(lid);
   const RIM_Y = PED_BOTTOM + CH;
+
+  /* ---------- delivery truck & road (generic low-poly flatbed, facing +x) ---------- */
+  const BED_TOP = 0.92;
+  const truck = new THREE.Group();
+  const paint = track(new THREE.MeshStandardMaterial({ color: 0x6a1624, metalness: 0.3, roughness: 0.42, envMapIntensity: 0.55 }));
+  const chassisMat = track(new THREE.MeshStandardMaterial({ color: 0x2a2528, metalness: 0.6, roughness: 0.5 }));
+  const glassDark = track(new THREE.MeshStandardMaterial({ color: 0x2a3d4e, metalness: 0.7, roughness: 0.16, envMapIntensity: 1.6 }));
+  const tyreMat = track(new THREE.MeshStandardMaterial({ color: 0x151314, roughness: 0.9 }));
+  const lightWarm = track(new THREE.MeshStandardMaterial({ color: 0xfff1c4, emissive: 0xffe29a, emissiveIntensity: 2.2 }));
+  const lightRed = track(new THREE.MeshStandardMaterial({ color: 0x7a1010, emissive: 0xff2a2a, emissiveIntensity: 1.4 }));
+  const tbox = (w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material) => {
+    const m = new THREE.Mesh(track(new THREE.BoxGeometry(w, h, d)), mat);
+    m.position.set(x, y, z);
+    truck.add(m);
+  };
+  tbox(4.6, 0.22, 2.0, 0.15, 0.66, 0, chassisMat); // chassis
+  tbox(4.3, 0.12, 2.4, 0, 0.86, 0, crateWood); // flat bed
+  for (const z of [-1.2, 1.2]) tbox(4.3, 0.26, 0.06, 0, 1.05, z, paint); // side boards
+  tbox(0.06, 0.26, 2.4, -2.15, 1.05, 0, paint); // tailboard
+  tbox(0.06, 0.55, 2.4, 2.12, 1.2, 0, paint); // headboard behind the cab
+  tbox(1.35, 1.45, 2.25, 2.88, 1.4, 0, paint); // cab
+  tbox(0.05, 0.62, 1.9, 3.57, 1.75, 0, glassDark); // windscreen
+  for (const z of [-1.14, 1.14]) tbox(0.95, 0.6, 0.03, 2.95, 1.78, z, glassDark); // side windows
+  tbox(0.7, 0.85, 2.2, 3.9, 1.1, 0, paint); // bonnet
+  tbox(0.08, 0.3, 1.9, 4.27, 0.8, 0, chassisMat); // bumper
+  for (const z of [-0.7, 0.7]) tbox(0.04, 0.2, 0.4, 4.26, 1.15, z, lightWarm); // headlights
+  for (const z of [-0.95, 0.95]) tbox(0.04, 0.18, 0.3, -2.17, 0.78, z, lightRed); // tail lights
+  const wheels: THREE.Group[] = [];
+  const tyreGeo = track(new THREE.CylinderGeometry(0.42, 0.42, 0.3, 24));
+  const hubGeo = track(new THREE.CylinderGeometry(0.2, 0.2, 0.32, 16));
+  const markGeo = track(new THREE.BoxGeometry(0.08, 0.34, 0.32));
+  for (const x of [-1.45, -0.3, 3.0]) {
+    for (const z of [-1.12, 1.12]) {
+      const wheel = new THREE.Group();
+      wheel.position.set(x, 0.42, z);
+      const tyre = new THREE.Mesh(tyreGeo, tyreMat);
+      tyre.rotation.x = Math.PI / 2;
+      const hub = new THREE.Mesh(hubGeo, brass);
+      hub.rotation.x = Math.PI / 2;
+      const mark = new THREE.Mesh(markGeo, brass); // a spoke, so the wheel visibly turns
+      mark.rotation.x = Math.PI / 2;
+      mark.position.y = 0.05;
+      wheel.add(tyre, hub, mark);
+      truck.add(wheel);
+      wheels.push(wheel);
+    }
+  }
+  truck.position.y = PED_BOTTOM;
+  truck.visible = false;
+  stage.add(truck);
+
+  const roadFade = track(makeRoadFade());
+  const roadMat = track(new THREE.MeshStandardMaterial({ color: 0x1c1517, roughness: 0.95, metalness: 0, transparent: true, opacity: 0, alphaMap: roadFade, depthWrite: false }));
+  const road = new THREE.Mesh(track(new THREE.PlaneGeometry(46, 6.6)), roadMat);
+  road.rotation.x = -Math.PI / 2;
+  road.position.y = PED_BOTTOM - 0.004;
+  road.visible = false;
+  stage.add(road);
+  const dashMat = track(new THREE.MeshBasicMaterial({ color: 0xd9c58a, transparent: true, opacity: 0, fog: false }));
+  const dashGeo = track(new THREE.BoxGeometry(1.3, 0.012, 0.14));
+  const dashes = new THREE.Group();
+  for (let k = -9; k <= 9; k++) for (const z of [-2.7, 2.7]) {
+    const d = new THREE.Mesh(dashGeo, dashMat);
+    d.position.set(k * 2.4, PED_BOTTOM - 0.002, z);
+    dashes.add(d);
+  }
+  dashes.visible = false;
+  stage.add(dashes);
 
   /* ---------- atmosphere ---------- */
   const glowTex = track(makeSprite("rgba(230,189,120,0.5)", "rgba(230,189,120,0)"));
@@ -373,6 +527,60 @@ export async function createShowcaseScene({
   const ringB = new THREE.Mesh(track(new THREE.TorusGeometry(3.0, 0.006, 8, 160)), ringMat);
   ringA.position.y = ringB.position.y = -0.2;
   stage.add(ringA, ringB);
+
+  /* ---------- set pieces for the middle of the film ---------- */
+  // sparkle burst when the dome lifts
+  const BURST = 150;
+  const burstDir = new Float32Array(BURST * 3);
+  const burstSpd = new Float32Array(BURST);
+  for (let i = 0; i < BURST; i++) {
+    const th = Math.random() * TAU, ph = Math.acos(1 - Math.random() * 0.95);
+    burstDir[i * 3] = Math.sin(ph) * Math.cos(th);
+    burstDir[i * 3 + 1] = Math.cos(ph) * 0.85 + 0.15;
+    burstDir[i * 3 + 2] = Math.sin(ph) * Math.sin(th);
+    burstSpd[i] = 0.45 + Math.random() * 0.9;
+  }
+  const burstGeo = track(new THREE.BufferGeometry());
+  burstGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(BURST * 3), 3));
+  const burstTex = track(makeSprite("rgba(255,236,190,1)", "rgba(255,226,170,0)"));
+  const burstMat = track(new THREE.PointsMaterial({ map: burstTex, size: 0.2, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true, fog: false }));
+  const burst = new THREE.Points(burstGeo, burstMat);
+  burst.frustumCulled = false;
+  burst.visible = false;
+  stage.add(burst);
+
+  // inspection ring that scans up the piece
+  const scanMat = track(new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  const scan = new THREE.Mesh(track(new THREE.TorusGeometry(1.05, 0.018, 8, 120)), scanMat);
+  scan.rotation.x = Math.PI / 2;
+  scan.visible = false;
+  stage.add(scan);
+  const scanDiscMat = track(new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+  const scanDisc = new THREE.Mesh(track(new THREE.CircleGeometry(1.05, 64)), scanDiscMat);
+  scanDisc.rotation.x = Math.PI / 2;
+  scanDisc.visible = false;
+  stage.add(scanDisc);
+
+  // certificate of provenance
+  const certTex = track(makeCertificateTexture());
+  const certMat = track(new THREE.MeshStandardMaterial({ map: certTex, roughness: 0.85, metalness: 0, envMapIntensity: 0.4, side: THREE.DoubleSide }));
+  const cert = new THREE.Mesh(track(new THREE.PlaneGeometry(1.3, 0.94)), certMat);
+  cert.visible = false;
+  stage.add(cert);
+
+  // callout anchors on the piece (local to the turning model, so they stay attached as it rotates)
+  const pinDefs = [
+    { p: [0.2, 0.28, 0.46], n: [0, 0, 1] }, // face / eyes
+    { p: [-0.64, 0.4, 0.2], n: [-1, 0, 0.25] }, // mane edge
+    { p: [0.4, -0.86, 0.42], n: [0, 0, 1] }, // base
+  ];
+  const anchors = pinDefs.map((d) => {
+    const o = new THREE.Object3D();
+    o.position.set(d.p[0], d.p[1], d.p[2]);
+    pivot.add(o);
+    return { o, n: new THREE.Vector3(d.n[0], d.n[1], d.n[2]).normalize() };
+  });
+  const tmpV = new THREE.Vector3(), tmpN = new THREE.Vector3(), tmpC = new THREE.Vector3();
 
   const DUST = 260;
   const dustPos = new Float32Array(DUST * 3);
@@ -422,8 +630,9 @@ export async function createShowcaseScene({
     { x: -0.32, s: 1.08, ry: 0.35 + TAU },
     { x: 0.32, s: 1.0, ry: -0.3 + 2 * TAU },
     { x: -0.32, s: 0.96, ry: 3 * TAU }, // a whole number of turns: lines up with the crate
+    { x: 0.12, s: 0.8, ry: 3 * TAU }, // delivery scene: pulled back to show the truck and road
   ];
-  const rimColors = [new THREE.Color(0xb23a4d), new THREE.Color(0xe6bd78), new THREE.Color(0xc4476a), new THREE.Color(0xe6bd78)];
+  const rimColors = [new THREE.Color(0xb23a4d), new THREE.Color(0xe6bd78), new THREE.Color(0xc4476a), new THREE.Color(0xe6bd78), new THREE.Color(0xffc27a)];
   const tmpColor = new THREE.Color();
 
   let current = clamp01(getProgress());
@@ -444,8 +653,8 @@ export async function createShowcaseScene({
     last = now;
 
     current += (clamp01(getProgress()) - current) * (1 - Math.exp(-dt * 6)); // inertia
-    const u = Math.min(3, (current / 0.9) * 3); // 0..3, one unit per chapter step; the last 10% of the scroll holds the finished shot
-    const i = Math.min(2, Math.floor(u));
+    const u = Math.min(4, (current / 0.92) * 4); // 0..4, one unit per chapter step; the last 8% of the scroll holds the finished shot
+    const i = Math.min(3, Math.floor(u));
     const t = smooth(clamp01((u - i - 0.14) / 0.72));
     const a = keys[i], b = keys[i + 1];
 
@@ -473,7 +682,9 @@ export async function createShowcaseScene({
 
     pointer.x += (pointer.tx - pointer.x) * (1 - Math.exp(-dt * 4));
     pointer.y += (pointer.ty - pointer.y) * (1 - Math.exp(-dt * 4));
-    stage.rotation.y = pointer.x * 0.1;
+    // the stage swings gently around the piece between chapters (a camera-orbit feel that keeps the layout)
+    const orbit = 0.38 * Math.sin(Math.min(u, 2) * Math.PI) * (1 - seg(u, 1.9, 2.2));
+    stage.rotation.y = pointer.x * 0.1 + orbit;
     stage.rotation.x = pointer.y * 0.04;
 
     pedestal.position.y = -pedSink * 3.4;
@@ -486,7 +697,8 @@ export async function createShowcaseScene({
     dome.visible = domeLift < 0.995;
 
     const crateY = PED_BOTTOM - (1 - crateRise) * 3.6;
-    const hover = Math.sin(now / 1100) * 0.06 * (1 - lower);
+    const lev = clamp01(seg(u, 0.45, 0.95) - seg(u, 1.5, 2.0)); // the piece rises off the pedestal for inspection
+    const hover = Math.sin(now / 1100) * 0.06 * (1 - lower) + 0.5 * lev * (1 - lower);
     pivot.rotation.y = lerp(a.ry, b.ry, t);
     pivot.rotation.x = (-Math.PI / 2) * tilt;
     pivot.position.y = lerp(STAND_Y, PED_BOTTOM + FLOOR + 0.06 + (size.z * k) / 2, lower) + hover;
@@ -501,19 +713,77 @@ export async function createShowcaseScene({
     cone.visible = pedSink < 0.99;
     coneMat.opacity = 0.075 * (1 - seg(u, 0.9, 1.5));
 
+    // ----- set pieces -----
+    const bt = clamp01((u - 0.18) / 0.6);
+    burst.visible = bt > 0.001 && bt < 0.999;
+    if (burst.visible) {
+      const rad = (1 - (1 - bt) ** 2) * 4.4;
+      const bp = burstGeo.attributes.position as THREE.BufferAttribute;
+      for (let b = 0; b < BURST; b++) {
+        bp.setXYZ(b, burstDir[b * 3] * burstSpd[b] * rad, SURFACE + 1.0 + burstDir[b * 3 + 1] * burstSpd[b] * rad, burstDir[b * 3 + 2] * burstSpd[b] * rad);
+      }
+      bp.needsUpdate = true;
+      burstMat.opacity = 0.95 * Math.sin(Math.PI * bt);
+    }
+
+    const st = seg(u, 1.3, 1.85);
+    scan.visible = scanDisc.visible = st > 0.001 && st < 0.999;
+    if (scan.visible) {
+      const sy = pivot.position.y - 1.15 + st * 2.3;
+      scan.position.set(0, sy, 0);
+      scanDisc.position.set(0, sy, 0);
+      scanMat.opacity = 0.9 * Math.sin(Math.PI * st);
+      scanDiscMat.opacity = 0.1 * Math.sin(Math.PI * st);
+    }
+
+    const cin = seg(u, 1.5, 1.85), cout = seg(u, 2.15, 2.5);
+    const cs = cin * (1 - cout);
+    cert.visible = cs > 0.01;
+    if (cert.visible) {
+      const sc = portrait ? 0.75 : 1;
+      cert.position.set(
+        lerp(-1.95 * sc, 0, cout),
+        lerp(0.45 + Math.sin(now / 900) * 0.05 - (1 - cin) * 0.7, -1.2, cout),
+        lerp(0.95, 0.3, cout),
+      );
+      cert.rotation.set(-0.06, 0.4 - cin * 0.15 + cout * 0.8, Math.sin(now / 1300) * 0.05 + cout * 0.5);
+      cert.scale.setScalar(cs * sc);
+    }
+
+    cone.rotation.z = Math.sin(u * Math.PI * 1.4) * 0.1 * (1 - seg(u, 1.8, 2.2));
+
+    // ----- delivery: the closed crate lifts, a truck drives in beneath it, the crate lowers on, the truck leaves -----
+    const pull = seg(u, 3.0, 3.35);
+    const roadT = seg(u, 2.9, 3.3);
+    const liftT = seg(u, 3.0, 3.28);
+    const turnT = seg(u, 3.02, 3.3);
+    const lowerBed = seg(u, 3.58, 3.78);
+    const tIn = clamp01((u - 3.12) / 0.43);
+    const tOut = clamp01((u - 3.78) / 0.2);
+    const truckX = -15 * (1 - tIn) ** 3 + 18 * tOut * tOut;
+
+    rig.position.set(u >= 3.58 ? truckX : 0, 2.9 * liftT * (1 - lowerBed) + BED_TOP * lowerBed, 0);
+    rig.rotation.y = turnT * (Math.PI / 2); // long side of the crate along the road
+    truck.visible = u > 3.02;
+    truck.position.x = truckX;
+    wheels.forEach((w) => (w.rotation.z = -truckX / 0.42));
+    road.visible = dashes.visible = roadT > 0.002;
+    roadMat.opacity = 0.92 * roadT;
+    dashMat.opacity = 0.5 * roadT;
+
     // ----- camera -----
-    camera.position.set(0, 1.0 + topDown * 3.6, camZ - topDown * 0.6);
-    camera.lookAt(0, -0.2 - topDown * 1.0, 0);
+    camera.position.set(0, lerp(1.0 + topDown * 3.6, 1.6, pull), lerp(camZ - topDown * 0.6, 13.6, pull));
+    camera.lookAt(0, lerp(-0.2 - topDown * 1.0, -1.1, pull), 0);
 
     // ----- lights & atmosphere -----
     const speed = (current - previous) / Math.max(dt, 0.001);
     previous = current;
     keyLight.position.set(Math.cos(current * TAU * 2) * 4, 3.5 + Math.sin(current * TAU * 3), 6);
-    rim.color.copy(tmpColor.lerpColors(rimColors[i], rimColors[Math.min(i + 1, 3)], t));
+    rim.color.copy(tmpColor.lerpColors(rimColors[i], rimColors[Math.min(i + 1, rimColors.length - 1)], t));
 
     ringA.rotation.set(1.25, 0.2, current * TAU * 3 + now / 7000);
     ringB.rotation.set(1.95, 0.5, -current * TAU * 2 - now / 9000);
-    ringMat.opacity = 0.2 + Math.min(0.4, Math.abs(speed) * 6);
+    ringMat.opacity = (0.2 + Math.min(0.4, Math.abs(speed) * 6)) * (1 - pull * 0.9); // rings fade out for the road scene
 
     glow.position.set(stage.position.x, stage.position.y, -2);
     glow.scale.setScalar(base * (1.1 + Math.sin(now / 1500) * 0.05));
@@ -529,7 +799,18 @@ export async function createShowcaseScene({
     arr.needsUpdate = true;
 
     renderer.render(scene, camera);
-    onFrame(current, u);
+
+    // callout pins: project the anchors to the screen and fade them when they turn away from the camera
+    const pinWindow = seg(u, 0.7, 0.95) * (1 - seg(u, 1.25, 1.45));
+    const pins: ShowcasePin[] = anchors.map((a) => {
+      a.o.getWorldPosition(tmpV);
+      tmpN.copy(a.n).transformDirection(pivot.matrixWorld);
+      tmpC.copy(camera.position).sub(tmpV).normalize();
+      const facing = tmpN.dot(tmpC);
+      tmpV.project(camera);
+      return { x: (tmpV.x * 0.5 + 0.5) * width, y: (-tmpV.y * 0.5 + 0.5) * height, o: clamp01((facing - 0.1) / 0.35) * pinWindow };
+    });
+    onFrame(current, u, pins);
   };
   raf = requestAnimationFrame(frame);
 

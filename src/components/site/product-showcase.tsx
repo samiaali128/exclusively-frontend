@@ -1,9 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { ArrowUpRight, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 
 export type ShowcaseItem = { src: string; alt: string; title: string; href?: string };
 
@@ -24,14 +23,23 @@ const CHAPTERS = [
     body: "Every piece is mounted and finished by hand, with clear photographs and an honest condition report before you decide.",
   },
   {
-    eyebrow: "Delivered with care",
-    title: "Packed, insured and sent anywhere",
-    body: "Individually protected for safe domestic and international transit, then handled personally by us from first message to your door.",
+    eyebrow: "Packed with care",
+    title: "Wrapped, cushioned and crated for the journey",
+    body: "Each piece is protected individually and crated securely, then sealed and labelled before it leaves us.",
+  },
+  {
+    eyebrow: "Out for delivery",
+    title: "On its way to your door",
+    body: "We handle your order personally, from the first message to the moment it arrives. Ready when you are.",
   },
 ];
 
 /** Free CC0 stand-in (Poly Haven "Lion Head"). Swap this for your own scanned piece (.glb / .gltf). */
 const MODEL_URL = "/models/lion-head/lion_head_1k.gltf";
+
+const PIN_LABELS = ["Hand-set eyes", "Natural-look finish", "Hand-finished base"];
+/** Which side of its dot each callout label sits on, so labels point away from the piece. */
+const PIN_SIDES: ("left" | "right")[] = ["right", "left", "right"];
 
 const subscribeReduced = (notify: () => void) => {
   const q = matchMedia("(prefers-reduced-motion: reduce)");
@@ -54,6 +62,7 @@ export function ProductShowcase({ items, cta }: { items: ShowcaseItem[]; cta?: R
   const chapterRefs = useRef<(HTMLDivElement | null)[]>([]);
   const dotRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const hintRef = useRef<HTMLDivElement>(null);
+  const pinRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   // exactly one item per chapter (cycle if the catalogue has fewer photos)
   const pieces = CHAPTERS.map((_, i) => items[i % items.length]);
@@ -78,7 +87,13 @@ export function ProductShowcase({ items, cta }: { items: ShowcaseItem[]; cta?: R
             const total = section.offsetHeight - window.innerHeight;
             return total > 0 ? Math.min(1, Math.max(0, -section.getBoundingClientRect().top / total)) : 0;
           },
-          onFrame: (progress, u) => {
+          onFrame: (progress, u, pins) => {
+            pins.forEach((pin, i) => {
+              const el = pinRefs.current[i];
+              if (!el) return;
+              el.style.opacity = String(pin.o);
+              el.style.transform = `translate(${pin.x.toFixed(1)}px, ${pin.y.toFixed(1)}px)`;
+            });
             chapterRefs.current.forEach((el, i) => {
               if (!el) return;
               const d = Math.abs(u - i);
@@ -151,7 +166,7 @@ export function ProductShowcase({ items, cta }: { items: ShowcaseItem[]; cta?: R
     <section
       ref={sectionRef}
       aria-labelledby="showcase-heading"
-      className="hero-surface relative h-[440vh] text-white md:h-[480vh]"
+      className="hero-surface relative h-[540vh] text-white md:h-[600vh]"
     >
       <h2 id="showcase-heading" className="sr-only">From the wild to your wall: how a piece is made</h2>
       <div className="sticky top-0 h-[100svh] overflow-hidden">
@@ -170,6 +185,38 @@ export function ProductShowcase({ items, cta }: { items: ShowcaseItem[]; cta?: R
         </div>
 
         <div ref={hostRef} className="absolute inset-0" aria-hidden />
+
+        {/* callouts pinned to the 3D piece */}
+        <div className="pointer-events-none absolute inset-0 hidden sm:block" aria-hidden>
+          {PIN_LABELS.map((label, i) => (
+            <div
+              key={label}
+              ref={(el) => {
+                pinRefs.current[i] = el;
+              }}
+              style={{ opacity: 0 }}
+              className="absolute top-0 left-0 will-change-transform"
+            >
+              <span className="absolute -top-1.5 -left-1.5 size-3 rounded-full bg-brass-light shadow-[0_0_0_4px_rgba(230,189,120,0.25)]" />
+              <span className="absolute -top-1.5 -left-1.5 size-3 animate-ping rounded-full bg-brass-light/60" />
+              {PIN_SIDES[i] === "right" ? (
+                <>
+                  <span className="absolute top-[-0.2rem] left-5 h-px w-8 bg-brass-light/70" />
+                  <span className="absolute top-[-0.85rem] left-14 rounded-full border border-brass-light/40 bg-ink/70 px-3 py-1 text-xs font-medium whitespace-nowrap text-white backdrop-blur">
+                    {label}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="absolute top-[-0.2rem] right-5 h-px w-8 bg-brass-light/70" />
+                  <span className="absolute top-[-0.85rem] right-14 rounded-full border border-brass-light/40 bg-ink/70 px-3 py-1 text-xs font-medium whitespace-nowrap text-white backdrop-blur">
+                    {label}
+                  </span>
+                </>
+              )}
+            </div>
+          ))}
+        </div>
 
         {/* chapters */}
         <div className="container-page pointer-events-none relative h-full">
@@ -197,14 +244,6 @@ export function ProductShowcase({ items, cta }: { items: ShowcaseItem[]; cta?: R
                   <span className="relative mt-3 block h-0.5 w-12 rounded-full bg-gradient-to-r from-brass-light to-moss" aria-hidden />
                   <h3 className="relative mt-4 text-2xl leading-tight text-white sm:text-3xl md:text-4xl">{c.title}</h3>
                   <p className="relative mt-3 text-sm leading-relaxed text-white/75 sm:text-base">{c.body}</p>
-                  {pieces[i].href && (
-                    <Link
-                      href={pieces[i].href!}
-                      className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-brass-light hover:underline"
-                    >
-                      See {pieces[i].title} <ArrowUpRight className="size-4" aria-hidden />
-                    </Link>
-                  )}
                   {i === CHAPTERS.length - 1 && cta && <div className="mt-6 flex flex-wrap gap-3">{cta}</div>}
                 </div>
               </div>
