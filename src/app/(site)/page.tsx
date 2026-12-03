@@ -22,6 +22,7 @@ import { ProductGrid } from "@/components/products/product-card";
 import { WhatsAppButton } from "@/components/whatsapp/whatsapp-button";
 import { Marquee, RotatingSeal, WaveDivider } from "@/components/site/decor";
 import { Spotlight } from "@/components/site/spotlight";
+import { ProductShowcase, type ShowcaseItem } from "@/components/site/product-showcase";
 import {
   CtaBanner,
   FaqJsonLd,
@@ -88,6 +89,16 @@ export default async function HomePage() {
     { src: "/images/site/lion-display.jpg", alt: "A mounted lion on a wooden display base", title: "Lion on display" },
     ...all.flatMap((p) => p.images.slice(0, 1).map((img) => ({ src: img.url, alt: img.alt, title: p.name }))),
   ].slice(0, 5);
+
+  // 3D showcase photos: real products first, then gallery photos, then workshop shots (4 chapters).
+  const showcaseItems: ShowcaseItem[] = [
+    ...all.filter((p) => p.primaryImage).map((p) => ({ src: p.primaryImage!.url, alt: p.primaryImage!.alt, title: p.name, href: `/products/${p.slug}` })),
+    ...galleryImages.map((g) => ({ src: g.url, alt: g.title || "Gallery photo", title: g.title || settings.siteName })),
+    { src: "/images/site/lion-display.jpg", alt: "A mounted lion on a wooden display base", title: "Lion on display" },
+    { src: "/images/site/showroom-peacock.jpg", alt: "A mounted peacock in a showroom", title: "Peacock" },
+    { src: "/images/site/workshop-plaques.jpg", alt: "Hand-finished wooden plaques", title: "Hand-finished plaques" },
+    { src: "/images/site/workshop-plaques-2.jpg", alt: "Walnut, oak and olive wood plaques", title: "Walnut and oak" },
+  ].slice(0, 4);
 
   // Category tiles adapt to how many categories exist so the grid never looks empty.
   const catCount = categories.length;
@@ -303,6 +314,19 @@ export default async function HomePage() {
           </ul>
         </section>
       )}
+
+      {/* ───────── 3D scroll showcase ───────── */}
+      <ProductShowcase
+        items={showcaseItems}
+        cta={
+          <>
+            <Link href="/products" className={buttonClasses({ variant: "light", size: "lg" })}>
+              Browse the collection <ArrowRight className="size-4" aria-hidden />
+            </Link>
+            <WhatsAppButton label="Enquire on WhatsApp" />
+          </>
+        }
+      />
 
       {/* ───────── Piece in focus ───────── */}
       {spotlight && (
