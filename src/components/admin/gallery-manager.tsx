@@ -157,12 +157,12 @@ export function GalleryManager({ images }: { images: GalleryImage[] }) {
     <div className="space-y-5">
       {/* Progress toward the minimum needed for a balanced masonry layout */}
       <div
-        className={`rounded-lg border p-4 ${ready ? "border-moss/30 bg-moss/5" : "border-brass/40 bg-brass/5"}`}
+        className={`rounded-lg border p-4 ${ready ? "border-success/30 bg-success/5" : "border-brass/40 bg-brass/5"}`}
         role="status"
       >
         <div className="flex items-start gap-3">
           {ready ? (
-            <CircleCheck className="mt-0.5 size-5 shrink-0 text-moss" aria-hidden />
+            <CircleCheck className="mt-0.5 size-5 shrink-0 text-success" aria-hidden />
           ) : (
             <TriangleAlert className="mt-0.5 size-5 shrink-0 text-brass" aria-hidden />
           )}
@@ -184,7 +184,7 @@ export function GalleryManager({ images }: { images: GalleryImage[] }) {
               aria-label="Photos toward the minimum"
             >
               <div
-                className={`h-full rounded-full transition-all ${ready ? "bg-moss" : "bg-brass"}`}
+                className={`h-full rounded-full transition-all ${ready ? "bg-success" : "bg-brass"}`}
                 style={{ width: `${Math.min(100, (count / GALLERY_MIN) * 100)}%` }}
               />
             </div>

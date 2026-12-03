@@ -25,7 +25,7 @@ export function StatusBadge({ published }: { published: boolean }) {
   return (
     <span
       className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
-        published ? "bg-moss/10 text-moss" : "bg-sand text-charcoal"
+        published ? "bg-success/10 text-success" : "bg-sand text-charcoal"
       }`}
     >
       {published ? "Published" : "Draft"}

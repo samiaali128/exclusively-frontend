@@ -98,7 +98,7 @@ export default async function GalleryPage() {
         <p>A closer look at our finished pieces and the craftsmanship behind them. Tap any photo to enlarge it.</p>
       </PageHeader>
 
-      <section className="container-page py-14">
+      <section className="container-page py-10 sm:py-14">
         <MasonryGallery items={items} groups={groups} />
       </section>
 

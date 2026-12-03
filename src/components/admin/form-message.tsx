@@ -7,7 +7,7 @@ export function FormMessage({ type, children }: { type: "error" | "success"; chi
     <p
       role={isError ? "alert" : "status"}
       className={`flex items-start gap-2 rounded-md px-3 py-2 text-sm ${
-        isError ? "bg-danger/10 text-danger" : "bg-moss/10 text-moss"
+        isError ? "bg-danger/10 text-danger" : "bg-success/10 text-success ring-1 ring-success/20"
       }`}
     >
       {isError ? (

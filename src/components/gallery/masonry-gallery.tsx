@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowUpRight, ChevronLeft, ChevronRight, Expand, X } from "lucide-react";
 
 export type GalleryItem = {
@@ -18,14 +18,105 @@ export type GalleryItem = {
   href?: string;
 };
 
+/* ------------------------------------------------------------------ *
+ * Layout: masonry columns that all end on the same line.
+ *
+ * Photos are split across columns so the column heights are as equal as possible. Whatever small
+ * difference is left is absorbed by the tiles themselves (CSS flex-grow + object-cover crop a few
+ * percent), so every column finishes flush at the bottom. If a column count would need heavy
+ * cropping (very few photos, e.g. after filtering), fewer columns are used instead.
+ * ------------------------------------------------------------------ */
+
+const MAX_CROP = 0.15; // largest tolerated height change for a column
+const ratioOf = (it: GalleryItem) => Math.min(1.9, Math.max(0.55, it.height / it.width));
+
+function partition(r: number[], c: number): number[][] {
+  const cols: number[][] = Array.from({ length: c }, () => []);
+  const h = new Array<number>(c).fill(0);
+  r.forEach((v, i) => {
+    let k = 0;
+    for (let j = 1; j < c; j++) if (h[j] < h[k]) k = j;
+    cols[k].push(i);
+    h[k] += v;
+  });
+  if (c === 1) return cols;
+
+  const cost = (hs: number[]) => {
+    const m = hs.reduce((a, b) => a + b, 0) / c;
+    return hs.reduce((a, b) => a + (b - m) ** 2, 0);
+  };
+  // Local search: move or swap single photos while it makes the columns more even.
+  for (let iter = 0; iter < 200; iter++) {
+    let best = cost(h), move: [number, number, number, number] | null = null; // from, idx, to, swapIdx(-1 = move)
+    for (let a = 0; a < c; a++) {
+      for (let ia = 0; ia < cols[a].length; ia++) {
+        const va = r[cols[a][ia]];
+        for (let b = 0; b < c; b++) {
+          if (b === a) continue;
+          if (cols[a].length > 1) {
+            const hs = [...h]; hs[a] -= va; hs[b] += va;
+            const cs = cost(hs);
+            if (cs < best - 1e-9) { best = cs; move = [a, ia, b, -1]; }
+          }
+          for (let ib = 0; ib < cols[b].length; ib++) {
+            const vb = r[cols[b][ib]];
+            const hs = [...h]; hs[a] += vb - va; hs[b] += va - vb;
+            const cs = cost(hs);
+            if (cs < best - 1e-9) { best = cs; move = [a, ia, b, ib]; }
+          }
+        }
+      }
+    }
+    if (!move) break;
+    const [a, ia, b, ib] = move;
+    const pa = cols[a][ia];
+    if (ib === -1) {
+      cols[a].splice(ia, 1); cols[b].push(pa);
+      h[a] -= r[pa]; h[b] += r[pa];
+    } else {
+      const pb = cols[b][ib];
+      cols[a][ia] = pb; cols[b][ib] = pa;
+      h[a] += r[pb] - r[pa]; h[b] += r[pa] - r[pb];
+    }
+  }
+  cols.forEach((col) => col.sort((x, y) => x - y)); // keep reading order inside a column
+  return cols;
+}
+
+function layoutColumns(items: GalleryItem[], wanted: number): { cols: number[][]; ratios: number[] } {
+  const ratios = items.map(ratioOf);
+  for (let c = Math.min(wanted, items.length); c >= 1; c--) {
+    const cols = partition(ratios, c);
+    const heights = cols.map((col) => col.reduce((sum, i) => sum + ratios[i], 0));
+    const mean = heights.reduce((a, b) => a + b, 0) / c;
+    const dev = Math.max(...heights.map((h) => Math.abs(mean / h - 1)));
+    if (c === 1 || dev <= MAX_CROP) return { cols, ratios };
+  }
+  return { cols: [items.map((_, i) => i)], ratios };
+}
+
+/** Number of columns for the current viewport (2 on phones, 3 on tablets, 4 on desktop). */
+function useColumnCount() {
+  const subscribe = useCallback((notify: () => void) => {
+    const queries = [matchMedia("(min-width: 560px)"), matchMedia("(min-width: 900px)")];
+    queries.forEach((q) => q.addEventListener("change", notify));
+    return () => queries.forEach((q) => q.removeEventListener("change", notify));
+  }, []);
+  const get = () => (matchMedia("(min-width: 900px)").matches ? 4 : matchMedia("(min-width: 560px)").matches ? 3 : 2);
+  return useSyncExternalStore(subscribe, get, () => 3);
+}
+
 export function MasonryGallery({ items, groups }: { items: GalleryItem[]; groups: string[] }) {
   const [active, setActive] = useState("All");
   const [open, setOpen] = useState<number | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const lastFocus = useRef<HTMLElement | null>(null);
+  const swipeX = useRef<number | null>(null);
 
   const visible = useMemo(() => (active === "All" ? items : items.filter((i) => i.group === active)), [items, active]);
   const count = visible.length;
+  const wanted = useColumnCount();
+  const { cols, ratios } = useMemo(() => layoutColumns(visible, wanted), [visible, wanted]);
 
   const close = useCallback(() => {
     setOpen(null);
@@ -78,46 +169,71 @@ export function MasonryGallery({ items, groups }: { items: GalleryItem[]; groups
         </div>
       )}
 
-      <ul className="mt-10 columns-1 gap-4 sm:columns-2 lg:columns-3 xl:columns-4 [&>li]:mb-4">
-        {visible.map((item, i) => (
-          <li key={item.id} className="break-inside-avoid">
-            <button
-              type="button"
-              onClick={(e) => {
-                lastFocus.current = e.currentTarget;
-                setOpen(i);
-              }}
-              aria-label={`Open photo: ${item.title}`}
-              className="group relative block w-full cursor-zoom-in overflow-hidden rounded-2xl bg-parchment shadow-sm ring-1 ring-ink/5 transition-shadow duration-300 hover:shadow-xl hover:shadow-ink/15"
-            >
-              <Image
-                src={item.src}
-                alt={item.alt}
-                width={item.width}
-                height={item.height}
-                loading={i < 6 ? "eager" : "lazy"}
-                sizes="(min-width: 1280px) 25vw, (min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
-                className="h-auto w-full transition-transform duration-700 group-hover:scale-105"
-              />
-              <span className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-ink/80 via-ink/10 to-transparent p-4 text-left text-white opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100">
-                <span className="text-xs tracking-widest text-brass-light uppercase">{item.group}</span>
-                <span className="mt-0.5 flex items-center justify-between gap-2 text-sm font-medium">
-                  <span className="line-clamp-2">{item.title}</span>
-                  <Expand className="size-4 shrink-0" aria-hidden />
-                </span>
-              </span>
-            </button>
-          </li>
+      <div
+        className="mx-auto mt-8 flex items-stretch gap-3 sm:mt-10 sm:gap-4"
+        // With only a few photos (fewer columns) keep tiles a sensible size instead of stretching across the page.
+        style={{ maxWidth: `${cols.length * 380 + (cols.length - 1) * 16}px` }}
+      >
+        {cols.map((col, ci) => (
+          <ul key={ci} className="flex min-w-0 flex-1 flex-col gap-3 sm:gap-4">
+            {col.map((i) => {
+              const item = visible[i];
+              return (
+                <li
+                  key={item.id}
+                  className="relative shrink-0"
+                  style={{ aspectRatio: `1 / ${ratios[i]}`, flexGrow: ratios[i] }}
+                >
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      lastFocus.current = e.currentTarget;
+                      setOpen(i);
+                    }}
+                    aria-label={`Open photo: ${item.title || item.alt}`}
+                    className="group absolute inset-0 block cursor-zoom-in overflow-hidden rounded-xl bg-parchment shadow-sm ring-1 ring-ink/5 transition-shadow duration-300 hover:shadow-xl hover:shadow-ink/15 sm:rounded-2xl"
+                  >
+                    <Image
+                      src={item.src}
+                      alt={item.alt}
+                      fill
+                      loading={i < 6 ? "eager" : "lazy"}
+                      sizes="(min-width: 1536px) 360px, (min-width: 900px) 25vw, (min-width: 560px) 34vw, 50vw"
+                      className="object-cover transition-transform duration-700 group-hover:scale-105"
+                    />
+                    <span className="pointer-events-none absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-ink/80 via-ink/10 to-transparent p-3 text-left text-white opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100 sm:p-4">
+                      <span className="text-[10px] tracking-widest text-brass-light uppercase sm:text-xs">{item.group}</span>
+                      {item.title && (
+                        <span className="mt-0.5 flex items-center justify-between gap-2 text-xs font-medium sm:text-sm">
+                          <span className="line-clamp-2">{item.title}</span>
+                          <Expand className="size-4 shrink-0" aria-hidden />
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         ))}
-      </ul>
+      </div>
 
       {current && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={current.title}
-          className="fixed inset-0 z-50 flex flex-col bg-ink/95 text-white backdrop-blur-sm"
+          aria-label={current.title || current.alt}
+          className="fixed inset-0 z-50 flex flex-col bg-ink/95 pb-[env(safe-area-inset-bottom)] text-white backdrop-blur-sm"
           onClick={close}
+          onTouchStart={(e) => {
+            swipeX.current = e.touches[0].clientX;
+          }}
+          onTouchEnd={(e) => {
+            if (swipeX.current === null) return;
+            const dx = e.changedTouches[0].clientX - swipeX.current;
+            swipeX.current = null;
+            if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1);
+          }}
         >
           <div className="flex items-center justify-between gap-4 p-4 sm:px-6" onClick={(e) => e.stopPropagation()}>
             <p className="text-sm text-white/70" aria-live="polite">
@@ -143,7 +259,7 @@ export function MasonryGallery({ items, groups }: { items: GalleryItem[]; groups
               height={current.height}
               sizes="100vw"
               onClick={(e) => e.stopPropagation()}
-              className="max-h-full w-auto max-w-full rounded-lg object-contain shadow-2xl"
+              className="max-h-full w-auto max-w-full rounded-lg object-contain shadow-2xl select-none"
             />
             {count > 1 && (
               <>
@@ -174,7 +290,7 @@ export function MasonryGallery({ items, groups }: { items: GalleryItem[]; groups
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 p-4 text-center" onClick={(e) => e.stopPropagation()}>
-            <p className="font-medium">{current.title}</p>
+            {current.title && <p className="font-medium">{current.title}</p>}
             {current.href && (
               <Link href={current.href} className="inline-flex items-center gap-1 text-sm text-brass-light hover:underline">
                 View this piece <ArrowUpRight className="size-4" aria-hidden />
