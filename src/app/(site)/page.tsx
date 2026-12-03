@@ -5,7 +5,6 @@ import {
   ArrowUpRight,
   Award,
   CircleCheck,
-  Feather,
   FileCheck,
   Handshake,
   Images,
@@ -14,7 +13,7 @@ import {
   Truck,
 } from "lucide-react";
 import { enquirySteps, homeFaqs, services, trustPoints } from "@/config/content";
-import { getCategoriesWithCounts, getPublishedProducts } from "@/lib/catalog/queries";
+import { getCategoriesWithCounts, getGalleryImages, getPublishedProducts } from "@/lib/catalog/queries";
 import { cloudinaryUrl } from "@/lib/cloudinary/shared";
 import { getSiteSettings } from "@/lib/settings/queries";
 import { Price } from "@/components/products/price";
@@ -33,19 +32,21 @@ import {
 } from "@/components/site/sections";
 
 export default async function HomePage() {
-  const [featured, all, categories, settings] = await Promise.all([
+  const [featured, all, categories, settings, galleryImages] = await Promise.all([
     getPublishedProducts({ featuredOnly: true, limit: 9 }),
     getPublishedProducts(),
     getCategoriesWithCounts(),
     getSiteSettings(),
+    getGalleryImages(),
   ]);
 
   const showcase = featured.length > 0 ? featured : all;
   const withImages = showcase.filter((p) => p.primaryImage);
   const heroMain = withImages[0] ?? null;
   const heroSecond = withImages[1] ?? null;
-  const spotlight = showcase[0] ?? null;
-  const gridProducts = showcase.slice(spotlight ? 1 : 0, 9).slice(0, 8);
+  // Prefer a piece that has photos and isn't already the hero image.
+  const spotlight = withImages.find((p) => p.id !== heroMain?.id) ?? showcase[0] ?? null;
+  const gridProducts = showcase.filter((p) => p.id !== spotlight?.id).slice(0, 8);
 
   // Category cover images (set by the manager) win; otherwise fall back to the newest product photo.
   const coverByCategory = new Map<string, string>();
@@ -61,12 +62,43 @@ export default async function HomePage() {
   const storyImages = all.filter((p) => p.primaryImage).slice(2, 4).map((p) => p.primaryImage!.url);
   if (storyImages.length === 0) storyImages.push(...all.filter((p) => p.primaryImage).slice(0, 2).map((p) => p.primaryImage!.url));
 
-  const stats = [
-    { value: all.length, label: "Pieces in the collection" },
-    { value: categories.length, label: "Categories to explore" },
+  // Real counts only once the catalogue is big enough to be impressive; otherwise lead with the promise.
+  const brandStats = [
     { value: "100%", label: "Ethically sourced" },
     { value: "1:1", label: "Personal service" },
+    { value: "Global", label: "Secure delivery" },
+    { value: "Full", label: "Documented provenance" },
   ];
+  const stats =
+    all.length >= 6 && categories.length >= 2
+      ? [
+          { value: `${all.length}`, label: "Pieces in the collection" },
+          { value: `${categories.length}`, label: "Categories to explore" },
+          brandStats[0],
+          brandStats[1],
+        ]
+      : brandStats;
+
+  // Photo mosaic: the manager's gallery photos first, then workshop shots and catalogue photos.
+  const mosaic = [
+    ...galleryImages.map((g) => ({ src: g.url, alt: g.title || "Photo from our gallery", title: g.title || g.label || "From the gallery" })),
+    { src: "/images/site/workshop-plaques.jpg", alt: "Walls of hand-finished wooden trophy plaques", title: "Hand-finished plaques" },
+    { src: "/images/site/showroom-peacock.jpg", alt: "A mounted peacock in an elegant showroom", title: "In the showroom" },
+    { src: "/images/site/workshop-plaques-2.jpg", alt: "Rows of walnut, oak and olive wood plaques", title: "Walnut, oak and olive" },
+    { src: "/images/site/lion-display.jpg", alt: "A mounted lion on a wooden display base", title: "Lion on display" },
+    ...all.flatMap((p) => p.images.slice(0, 1).map((img) => ({ src: img.url, alt: img.alt, title: p.name }))),
+  ].slice(0, 5);
+
+  // Category tiles adapt to how many categories exist so the grid never looks empty.
+  const catCount = categories.length;
+  const catGrid =
+    catCount === 1
+      ? "auto-rows-[16rem] sm:auto-rows-[20rem] sm:grid-cols-2"
+      : catCount === 2
+        ? "auto-rows-[15rem] sm:auto-rows-[20rem] sm:grid-cols-2"
+        : catCount === 3
+          ? "auto-rows-[15rem] sm:auto-rows-[18rem] sm:grid-cols-2 lg:grid-cols-3"
+          : "auto-rows-[15rem] sm:grid-cols-2 lg:grid-cols-4";
 
   return (
     <>
@@ -105,6 +137,7 @@ export default async function HomePage() {
 
           {/* Arch composition */}
           <div className="animate-fade-up delay-2 relative mx-auto w-full max-w-sm lg:max-w-md">
+            <div className="absolute -inset-12 rounded-full bg-[radial-gradient(closest-side,rgba(230,189,120,0.20),transparent)] blur-2xl" aria-hidden />
             <div className="arch absolute inset-0 translate-x-5 translate-y-5 border border-brass-light/45" aria-hidden />
             <div className="arch relative aspect-[4/5] overflow-hidden bg-gradient-to-b from-charcoal to-ink shadow-2xl shadow-black/50 ring-1 ring-white/20">
               {heroMain ? (
@@ -206,10 +239,11 @@ export default async function HomePage() {
             }
           />
           <h2 id="categories-heading" className="sr-only">Categories</h2>
-          <ul className="grid auto-rows-[15rem] gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <ul className={`grid gap-5 ${catGrid}`}>
             {categories.map((c, idx) => {
               const cover = coverByCategory.get(c.id);
               const big = idx === 0 && categories.length >= 5;
+              const wide = catCount <= 3;
               return (
                 <li key={c.id} className={big ? "lg:col-span-2 lg:row-span-2" : ""}>
                   <Link
@@ -234,8 +268,11 @@ export default async function HomePage() {
                       </span>
                     </span>
                     <span className="relative">
-                      <span className={`block font-semibold ${big ? "text-3xl" : "text-xl"}`}>{c.name}</span>
-                      <span className="mt-1 block text-sm text-white/80">
+                      <span className={`block font-semibold ${big || wide ? "text-3xl" : "text-xl"}`}>{c.name}</span>
+                      {wide && c.description && (
+                        <span className="mt-1 line-clamp-2 block max-w-md text-sm text-white/80">{c.description}</span>
+                      )}
+                      <span className="mt-2 inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-medium text-white backdrop-blur">
                         {c.productCount} {c.productCount === 1 ? "piece" : "pieces"}
                       </span>
                     </span>
@@ -243,6 +280,26 @@ export default async function HomePage() {
                 </li>
               );
             })}
+            {catCount === 1 && (
+              <li>
+                <Link
+                  href="/products"
+                  className="card-lift hero-surface group relative flex h-full flex-col justify-between overflow-hidden rounded-2xl p-6 text-white shadow-md"
+                >
+                  <span className="topo-light absolute inset-0" aria-hidden />
+                  <span className="relative inline-flex size-9 items-center justify-center rounded-full bg-white/90 text-ink transition-all group-hover:rotate-45 group-hover:bg-brass-light">
+                    <ArrowUpRight className="size-4" aria-hidden />
+                  </span>
+                  <span className="relative">
+                    <span className="eyebrow">The full collection</span>
+                    <span className="mt-2 block text-3xl font-semibold">See every piece</span>
+                    <span className="mt-2 block max-w-xs text-sm text-white/75">
+                      New arrivals are added regularly. Browse everything, or message us for a private request.
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            )}
           </ul>
         </section>
       )}
@@ -267,8 +324,9 @@ export default async function HomePage() {
                     className="object-cover transition-transform duration-700 group-hover:scale-105"
                   />
                 ) : (
-                  <span className="flex h-full items-center justify-center text-stone">
-                    <Feather className="size-14" aria-hidden />
+                  <span className="hero-surface relative flex h-full flex-col items-center justify-center gap-3 text-white/80">
+                    <Image src="/images/brand/stag-mark.png" alt="" width={96} height={96} className="size-20 opacity-90" />
+                    <span className="text-sm tracking-widest uppercase">Photographs coming soon</span>
                   </span>
                 )}
                 <span className="absolute top-5 left-5 rounded-full bg-white/95 px-3 py-1.5 text-xs font-semibold tracking-wide text-moss uppercase shadow">
@@ -288,9 +346,11 @@ export default async function HomePage() {
                 {spotlight.category && (
                   <span className="rounded-full bg-moss/10 px-3 py-1 text-moss">{spotlight.category.name}</span>
                 )}
-                <span className="inline-flex items-center gap-1 rounded-full bg-parchment px-3 py-1 text-charcoal">
-                  <Images className="size-3.5" aria-hidden /> {spotlight.images.length} photos
-                </span>
+                {spotlight.images.length > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-parchment px-3 py-1 text-charcoal">
+                    <Images className="size-3.5" aria-hidden /> {spotlight.images.length} {spotlight.images.length === 1 ? "photo" : "photos"}
+                  </span>
+                )}
               </div>
               {(spotlight.shortDescription || spotlight.description) && (
                 <p className="mt-6 line-clamp-4 text-lg leading-relaxed text-stone">
@@ -388,10 +448,51 @@ export default async function HomePage() {
         </div>
       </section>
 
+      {/* ───────── Workshop mosaic ───────── */}
+      <section aria-labelledby="mosaic-heading" className="container-page pb-24">
+        <SectionHeading
+          index="05"
+          eyebrow="From our workshop"
+          title="Craftsmanship you can see"
+          description="A glimpse of the finished pieces, the plaques and the showroom behind the collection."
+          action={
+            <Link href="/gallery" className={buttonClasses({ variant: "outline" })}>
+              Open the gallery <ArrowRight className="size-4" aria-hidden />
+            </Link>
+          }
+        />
+        <h2 id="mosaic-heading" className="sr-only">Photo gallery preview</h2>
+        <ul className="grid auto-rows-[11rem] grid-cols-2 gap-3 sm:auto-rows-[14rem] sm:gap-4 lg:auto-rows-[16rem] lg:grid-cols-4">
+          {mosaic.map((m, i) => (
+            <li key={m.src} className={`reveal ${i === 0 ? "col-span-2 lg:row-span-2" : ""}`}>
+              <Link
+                href="/gallery"
+                className="group relative block h-full overflow-hidden rounded-2xl bg-parchment shadow-sm ring-1 ring-ink/5 transition-shadow duration-300 hover:shadow-xl hover:shadow-ink/15 sm:rounded-3xl"
+              >
+                <Image
+                  src={m.src}
+                  alt={m.alt}
+                  fill
+                  loading="lazy"
+                  sizes={i === 0 ? "(min-width: 1024px) 50vw, 100vw" : "(min-width: 1024px) 25vw, 50vw"}
+                  className="object-cover transition-transform duration-700 group-hover:scale-105"
+                />
+                <span className="pointer-events-none absolute inset-0 flex items-end bg-gradient-to-t from-ink/75 via-transparent to-transparent p-4 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100 sm:p-5">
+                  <span className="flex w-full items-center justify-between gap-2 text-sm font-medium text-white">
+                    <span className="line-clamp-1">{m.title}</span>
+                    <ArrowUpRight className="size-4 shrink-0" aria-hidden />
+                  </span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
       {/* ───────── Why us: bento ───────── */}
       <section aria-labelledby="why-heading" className="container-page pb-24">
         <SectionHeading
-          index="05"
+          index="06"
           eyebrow={`Why ${settings.siteName}`}
           title="Quality, integrity and care in every piece"
           description="We combine exceptional craftsmanship with transparent sourcing, so you can buy with complete confidence."
@@ -457,7 +558,7 @@ export default async function HomePage() {
       <section aria-labelledby="process-heading" className="soft-surface py-24">
         <div className="container-page">
           <SectionHeading
-            index="06"
+            index="07"
             eyebrow="How it works"
             title="A simple, personal buying process"
             description="There is no cart or online checkout. We handle every enquiry personally on WhatsApp."
@@ -471,7 +572,7 @@ export default async function HomePage() {
       {/* ───────── Services ───────── */}
       <section aria-labelledby="services-heading" className="container-page py-24">
         <SectionHeading
-          index="07"
+          index="08"
           eyebrow="Services"
           title="More than a catalogue"
           description="Beyond the pieces you see here, we help with sourcing, projects and logistics."
@@ -485,7 +586,7 @@ export default async function HomePage() {
         <div className="container-page grid gap-12 lg:grid-cols-[1fr_1.6fr]">
           <div className="reveal">
             <div className="flex items-center gap-3">
-              <span className="text-sm font-bold text-moss">08</span>
+              <span className="text-sm font-bold text-moss">09</span>
               <span className="h-px w-8 bg-gradient-to-r from-moss to-brass-light" aria-hidden />
               <p className="eyebrow">FAQ</p>
             </div>
