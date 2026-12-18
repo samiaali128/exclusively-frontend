@@ -55,6 +55,8 @@ async function OrderContent({ searchParams }: Pick<PageProps<"/order">, "searchP
 
   return (
     <OrderForm
+      // A new piece in the link starts a fresh form instead of keeping the previous one.
+      key={initial ?? "none"}
       products={orderable}
       initialProductId={initial}
       currency={settings.currency}

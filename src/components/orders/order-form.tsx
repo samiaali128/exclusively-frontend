@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useActionState, useId, useState } from "react";
-import { CircleCheck, Feather, LoaderCircle, Plus, Trash } from "lucide-react";
+import { CircleCheck, Feather, LoaderCircle, Minus, Plus, Search } from "lucide-react";
 import { placeOrder, type PlaceOrderState } from "@/lib/orders/actions";
 import { MAX_ITEM_QUANTITY, MAX_ORDER_ITEMS, PAYMENT_METHODS } from "@/lib/orders/shared";
 import { formatPrice } from "@/lib/format";
@@ -20,7 +20,8 @@ export type OrderableProduct = {
   imageUrl: string | null;
 };
 
-type Row = { key: number; productId: string; quantity: number };
+/** `picking` is true while the visitor is choosing (or changing) the piece for this row. */
+type Row = { key: number; productId: string; quantity: number; picking: boolean };
 
 type Props = {
   products: OrderableProduct[];
@@ -35,7 +36,9 @@ const emptyDetails = { customer_name: "", phone: "", email: "", city: "", addres
 
 export function OrderForm({ products, initialProductId, currency, locale, whatsappNumber, siteName }: Props) {
   const [state, action, pending] = useActionState<PlaceOrderState, FormData>(placeOrder, null);
-  const [rows, setRows] = useState<Row[]>([{ key: 0, productId: initialProductId ?? "", quantity: 1 }]);
+  const [rows, setRows] = useState<Row[]>([
+    { key: 0, productId: initialProductId ?? "", quantity: 1, picking: !initialProductId },
+  ]);
   const [nextKey, setNextKey] = useState(1);
   const [details, setDetails] = useState(emptyDetails);
   const formId = useId();
@@ -46,11 +49,9 @@ export function OrderForm({ products, initialProductId, currency, locale, whatsa
   const err = (field: string) =>
     errors[field] ? { "aria-invalid": true as const, "aria-describedby": `${formId}-${field}-error` } : {};
 
-  // Group the dropdown by category, keeping the catalogue order.
-  const groups = new Map<string, OrderableProduct[]>();
-  for (const p of products) groups.set(p.categoryName, [...(groups.get(p.categoryName) ?? []), p]);
-
-  const chosen = rows.map((r) => ({ row: r, product: byId.get(r.productId) ?? null })).filter((c) => c.product);
+  const chosen = rows
+    .map((r) => ({ row: r, product: byId.get(r.productId) ?? null }))
+    .filter((c) => c.product && !c.row.picking);
   const priced = chosen.filter((c) => c.product!.price !== null);
   const total = priced.reduce((sum, c) => sum + c.product!.price! * c.row.quantity, 0);
   const hasUnpriced = chosen.some((c) => c.product!.price === null);
@@ -102,70 +103,62 @@ export function OrderForm({ products, initialProductId, currency, locale, whatsa
 
         <section className="rounded-2xl border border-ink/10 bg-white p-5 shadow-sm sm:p-7" aria-labelledby={`${formId}-pieces`}>
           <h2 id={`${formId}-pieces`} className="text-2xl">1. Your pieces</h2>
-          <p className="mt-1 text-sm text-stone">Choose the piece you discussed with us. You can add more than one.</p>
+          <p className="mt-1 text-sm text-stone">Check the piece you discussed with us, set the quantity, and add more pieces if you like.</p>
 
           <ul className="mt-5 space-y-4">
             {rows.map((row, index) => {
               const product = byId.get(row.productId);
+              const taken = new Set(rows.filter((r) => r.key !== row.key).map((r) => r.productId));
+              const remove = () => setRows((current) => current.filter((r) => r.key !== row.key));
               return (
-                <li key={row.key} className="flex flex-wrap items-end gap-3 rounded-xl border border-ink/10 bg-parchment/60 p-3 sm:flex-nowrap">
-                  <span className="relative size-16 shrink-0 overflow-hidden rounded-lg bg-sand">
-                    {product?.imageUrl ? (
-                      <Image src={product.imageUrl} alt="" fill sizes="64px" className="object-cover" />
-                    ) : (
-                      <Feather className="m-5 size-6 text-stone" aria-hidden />
-                    )}
-                  </span>
-                  <div className="min-w-0 flex-1 basis-56">
-                    <label htmlFor={`${formId}-product-${row.key}`} className="field-label">
-                      Piece {rows.length > 1 ? index + 1 : ""} *
-                    </label>
-                    <select
-                      id={`${formId}-product-${row.key}`}
-                      name="product_id"
-                      value={row.productId}
-                      onChange={(e) => updateRow(row.key, { productId: e.target.value })}
-                      className="field-input"
-                      {...err("items")}
-                    >
-                      <option value="">Choose a piece…</option>
-                      {[...groups].map(([category, list]) => (
-                        <optgroup key={category} label={category}>
-                          {list.map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.name} ({p.price === null ? "price on request" : money(p.price)})
-                            </option>
-                          ))}
-                        </optgroup>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="w-24">
-                    <label htmlFor={`${formId}-qty-${row.key}`} className="field-label">Quantity</label>
-                    <input
-                      id={`${formId}-qty-${row.key}`}
-                      name="quantity"
-                      type="number"
-                      min={1}
-                      max={MAX_ITEM_QUANTITY}
-                      inputMode="numeric"
-                      value={row.quantity}
-                      onChange={(e) =>
-                        updateRow(row.key, { quantity: Math.min(MAX_ITEM_QUANTITY, Math.max(1, Number(e.target.value) || 1)) })
-                      }
-                      className="field-input"
+                <li key={row.key}>
+                  <input type="hidden" name="product_id" value={row.picking ? "" : row.productId} />
+                  <input type="hidden" name="quantity" value={row.quantity} />
+                  {product && !row.picking ? (
+                    <div className="flex flex-wrap items-center gap-4 rounded-xl border border-moss/20 bg-moss/[0.04] p-3 sm:flex-nowrap sm:p-4">
+                      <span className="relative size-20 shrink-0 overflow-hidden rounded-lg bg-sand">
+                        {product.imageUrl ? (
+                          <Image src={product.imageUrl} alt="" fill sizes="80px" className="object-cover" />
+                        ) : (
+                          <Feather className="m-7 size-6 text-stone" aria-hidden />
+                        )}
+                      </span>
+                      <div className="min-w-0 flex-1 basis-40">
+                        <p className="text-xs tracking-wide text-stone uppercase">{product.categoryName}</p>
+                        <p className="text-lg leading-snug font-semibold">{product.name}</p>
+                        <p className="text-moss">{product.price === null ? "Price on request" : money(product.price)}</p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <QuantityStepper
+                          value={row.quantity}
+                          label={product.name}
+                          onChange={(quantity) => updateRow(row.key, { quantity })}
+                        />
+                        <div className="flex flex-col items-start gap-1">
+                          <button
+                            type="button"
+                            onClick={() => updateRow(row.key, { picking: true })}
+                            className="text-sm font-medium text-moss hover:underline"
+                          >
+                            Change
+                          </button>
+                          {rows.length > 1 && (
+                            <button type="button" onClick={remove} className="text-sm text-danger hover:underline">
+                              Remove
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <ProductPicker
+                      products={products.filter((p) => !taken.has(p.id))}
+                      money={money}
+                      title={rows.length > 1 ? `Choose piece ${index + 1}` : "Choose a piece"}
+                      autoFocus={row.key !== 0 || Boolean(product)}
+                      onPick={(id) => updateRow(row.key, { productId: id, picking: false })}
+                      onCancel={product ? () => updateRow(row.key, { picking: false }) : rows.length > 1 ? remove : undefined}
                     />
-                  </div>
-                  {rows.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => setRows((current) => current.filter((r) => r.key !== row.key))}
-                      className="inline-flex size-10 items-center justify-center rounded-md text-danger hover:bg-danger/10"
-                      aria-label={`Remove piece ${index + 1}`}
-                      title="Remove"
-                    >
-                      <Trash className="size-4" />
-                    </button>
                   )}
                 </li>
               );
@@ -173,11 +166,11 @@ export function OrderForm({ products, initialProductId, currency, locale, whatsa
           </ul>
           <FieldError id={`${formId}-items-error`} message={errors.items} />
 
-          {rows.length < MAX_ORDER_ITEMS && (
+          {rows.length < MAX_ORDER_ITEMS && rows.every((r) => r.productId && !r.picking) && (
             <button
               type="button"
               onClick={() => {
-                setRows((current) => [...current, { key: nextKey, productId: "", quantity: 1 }]);
+                setRows((current) => [...current, { key: nextKey, productId: "", quantity: 1, picking: true }]);
                 setNextKey((k) => k + 1);
               }}
               className={buttonClasses({ variant: "outline", className: "mt-4" })}
@@ -283,6 +276,113 @@ export function OrderForm({ products, initialProductId, currency, locale, whatsa
         </div>
       </aside>
     </form>
+  );
+}
+
+function QuantityStepper({ value, label, onChange }: { value: number; label: string; onChange: (value: number) => void }) {
+  const btn =
+    "inline-flex size-9 items-center justify-center text-charcoal hover:bg-ink/5 disabled:cursor-not-allowed disabled:opacity-40";
+  return (
+    <div className="inline-flex items-center overflow-hidden rounded-lg border border-ink/15 bg-white" role="group" aria-label={`Quantity of ${label}`}>
+      <button type="button" className={btn} onClick={() => onChange(value - 1)} disabled={value <= 1} aria-label="One less">
+        <Minus className="size-4" />
+      </button>
+      <span className="w-8 text-center font-medium" aria-live="polite">{value}</span>
+      <button type="button" className={btn} onClick={() => onChange(value + 1)} disabled={value >= MAX_ITEM_QUANTITY} aria-label="One more">
+        <Plus className="size-4" />
+      </button>
+    </div>
+  );
+}
+
+/** Searchable list of pieces with photos, used instead of a plain dropdown. */
+function ProductPicker({
+  products,
+  money,
+  title,
+  autoFocus,
+  onPick,
+  onCancel,
+}: {
+  products: OrderableProduct[];
+  money: (value: number) => string;
+  title: string;
+  autoFocus: boolean;
+  onPick: (id: string) => void;
+  onCancel?: () => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("");
+  const categories = [...new Set(products.map((p) => p.categoryName))];
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = products.filter(
+    (p) =>
+      (!category || p.categoryName === category) &&
+      words.every((w) => `${p.name} ${p.categoryName}`.toLowerCase().includes(w)),
+  );
+
+  return (
+    <div className="rounded-xl border border-ink/15 bg-parchment/60 p-3 sm:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-semibold">{title}</p>
+        {onCancel && (
+          <button type="button" onClick={onCancel} className="text-sm text-stone hover:text-ink hover:underline">
+            Cancel
+          </button>
+        )}
+      </div>
+      <div className="relative mt-3">
+        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-stone" aria-hidden />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search by name, e.g. peacock"
+          aria-label="Search pieces"
+          autoFocus={autoFocus}
+          className="field-input pl-9"
+        />
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Filter by category">
+        {["", ...categories].map((c) => (
+          <button
+            key={c || "all"}
+            type="button"
+            onClick={() => setCategory(c)}
+            aria-pressed={category === c}
+            className="rounded-full border border-ink/15 bg-white px-3 py-1 text-xs font-medium text-charcoal hover:border-moss aria-pressed:border-moss aria-pressed:bg-moss aria-pressed:text-white"
+          >
+            {c || "All"}
+          </button>
+        ))}
+      </div>
+      <ul className="mt-3 grid max-h-[26rem] gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+        {shown.map((p) => (
+          <li key={p.id}>
+            <button
+              type="button"
+              onClick={() => onPick(p.id)}
+              className="flex w-full items-center gap-3 rounded-lg border border-ink/10 bg-white p-2 text-left hover:border-moss hover:shadow-sm"
+            >
+              <span className="relative size-14 shrink-0 overflow-hidden rounded-md bg-sand">
+                {p.imageUrl ? (
+                  <Image src={p.imageUrl} alt="" fill sizes="56px" className="object-cover" />
+                ) : (
+                  <Feather className="m-4 size-5 text-stone" aria-hidden />
+                )}
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm leading-snug font-medium">{p.name}</span>
+                <span className="block text-xs text-stone">
+                  {p.categoryName} · {p.price === null ? "Price on request" : money(p.price)}
+                </span>
+              </span>
+            </button>
+          </li>
+        ))}
+        {shown.length === 0 && <li className="py-6 text-center text-sm text-stone sm:col-span-2">No pieces match your search.</li>}
+      </ul>
+    </div>
   );
 }
 
