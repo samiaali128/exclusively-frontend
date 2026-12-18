@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useTransition } from "react";
+import { useActionState, useState, useTransition } from "react";
 import { LoaderCircle, Trash } from "lucide-react";
 import { deleteOrder, updateOrder, type OrderFormState } from "@/lib/admin/actions/orders";
 import { ORDER_STATUSES } from "@/lib/orders/shared";
@@ -24,6 +24,9 @@ export function OrderManageForm({
 }) {
   const [state, action] = useActionState<OrderFormState, FormData>(updateOrder, null);
   const [deleting, startDelete] = useTransition();
+  // Controlled so the chosen values stay on screen after saving (React resets uncontrolled forms).
+  const [status, setStatus] = useState(order.status);
+  const [notes, setNotes] = useState(order.managerNotes);
   const errors = state && !state.ok ? (state.fieldErrors ?? {}) : {};
 
   const onDelete = () => {
@@ -42,7 +45,7 @@ export function OrderManageForm({
 
       <div>
         <label htmlFor="status" className="field-label">Status</label>
-        <select id="status" name="status" defaultValue={order.status} className="field-input">
+        <select id="status" name="status" value={status} onChange={(e) => setStatus(e.target.value)} className="field-input">
           {ORDER_STATUSES.map((s) => (
             <option key={s.value} value={s.value}>{s.label}</option>
           ))}
@@ -57,7 +60,8 @@ export function OrderManageForm({
           name="manager_notes"
           rows={5}
           maxLength={2000}
-          defaultValue={order.managerNotes}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
           className="field-input"
           placeholder="e.g. Agreed price, courier tracking number, payment received…"
         />
