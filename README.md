@@ -56,7 +56,7 @@ SEO: per-product metadata and canonical URLs, Open Graph and Twitter images take
 - **Products:** search and filter, create, edit and delete; name, slug, short and detailed description, category, optional price, published and featured; one-click publish/unpublish and feature/unfeature.
 - **Product images:** upload several at once (drag and drop or browse), choose the primary image, reorder by dragging or with the arrow buttons, remove images, edit alt text.
 - **Categories:** create, edit and delete (name, slug, description, sort order) and upload a **cover image**. Products in a deleted category become uncategorised; they are not deleted.
-- **Orders:** list with search and status filter, order details (pieces, prices at the time of ordering, customer details, payment method), status (New, Confirmed, Paid, Dispatched, Completed, Cancelled), private notes, a WhatsApp button to reply, and delete for spam or test orders. Requires the `20261218000000_orders.sql` migration.
+- **Orders:** list with search and status filter, order details (pieces, prices at the time of ordering, customer details, payment method), status (New, Confirmed, Paid, Dispatched, Completed, Cancelled), private notes, a WhatsApp button to reply, and delete for spam or test orders. Requires the `20261218000000_orders.sql` migration. New orders are emailed to the shop owner when `RESEND_API_KEY` and `ORDER_NOTIFICATION_EMAIL` are set (see `.env.example`).
 - **Settings:** business name, tagline and description, WhatsApp number, email, phone, address, Instagram link, **currency**, number format and opening hours.
 
 ---

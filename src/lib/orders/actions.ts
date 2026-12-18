@@ -1,5 +1,6 @@
 "use server";
 
+import { after } from "next/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createPublicClient } from "@/lib/supabase/public";
 import { FieldErrors, isUuid, readText } from "@/lib/validation";
@@ -10,6 +11,7 @@ import {
   MAX_ORDER_ITEMS,
   normalizePhone,
 } from "./shared";
+import { sendNewOrderEmail } from "./notify";
 
 export type PlaceOrderState =
   | { ok: true; orderNumber: number }
@@ -93,5 +95,21 @@ export async function placeOrder(_prev: PlaceOrderState, formData: FormData): Pr
     return { ok: false, error: "Your order could not be sent. Please try again, or message us on WhatsApp." };
   }
 
-  return { ok: true, orderNumber: Number(data) };
+  const orderNumber = Number(data);
+  // Email the shop owner once the customer already has their confirmation (does nothing if email is not set up).
+  after(() =>
+    sendNewOrderEmail({
+      orderNumber,
+      customerName,
+      phone,
+      email,
+      city,
+      address,
+      notes,
+      paymentMethod: paymentMethod as string,
+      items,
+    }),
+  );
+
+  return { ok: true, orderNumber };
 }
