@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { ChevronRight, FileCheck, Leaf, PackageCheck, Truck } from "lucide-react";
+import { ChevronRight, ClipboardList, FileCheck, Leaf, PackageCheck, Truck } from "lucide-react";
 import { absoluteUrl } from "@/config/site";
 import { getProductBySlug, getPublishedProducts } from "@/lib/catalog/queries";
 import { formatDate, toParagraphs } from "@/lib/format";
@@ -15,6 +15,7 @@ import { FaqList } from "@/components/site/sections";
 import { ProductGallery } from "@/components/products/product-gallery";
 import { ProductGrid } from "@/components/products/product-card";
 import { WhatsAppButton } from "@/components/whatsapp/whatsapp-button";
+import { buttonClasses } from "@/components/ui/button";
 import type { Product } from "@/types/catalog";
 
 export async function generateMetadata({ params }: PageProps<"/products/[slug]">): Promise<Metadata> {
@@ -126,8 +127,14 @@ async function ProductContent({ params }: Pick<PageProps<"/products/[slug]">, "p
 
             <div className="mt-7 rounded-2xl border border-moss/15 bg-gradient-to-br from-moss/[0.07] to-white p-5 shadow-sm">
               <WhatsAppButton product={product} className="w-full" />
+              <Link
+                href={`/order?product=${product.slug}`}
+                className={buttonClasses({ variant: "outline", size: "lg", className: "mt-3 w-full bg-white" })}
+              >
+                <ClipboardList className="size-5" aria-hidden /> Order this piece
+              </Link>
               <p className="mt-3 text-center text-xs text-stone">
-                Name and link of this piece are included automatically. There is no online checkout.
+                Ask us anything on WhatsApp, or place your order online. We confirm every order with you before payment.
               </p>
             </div>
 

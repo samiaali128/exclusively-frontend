@@ -4,7 +4,7 @@ Product catalogue website with a private management dashboard. Visitors browse t
 
 **Stack:** Next.js 16 (App Router, Cache Components) · TypeScript · Tailwind CSS 4 · Supabase (PostgreSQL, Auth, `@supabase/ssr`) · Cloudinary (images) · Lucide React
 
-There is no cart, checkout or payment flow, by design. Each product has a WhatsApp enquiry button that pre-fills the product name and URL.
+Each product has a WhatsApp enquiry button that pre-fills the product name and URL, and an **Order this piece** button. Customers place an order on `/order` (pieces, quantities, contact details, preferred payment method); no payment is taken online. Orders appear in **Dashboard → Orders**.
 
 ---
 
@@ -37,6 +37,7 @@ There is no cart, checkout or payment flow, by design. Each product has a WhatsA
 | Product details (gallery, lightbox, WhatsApp enquiry, related items) | `/products/[slug]` |
 | About Us | `/about` |
 | Contact Us | `/contact` |
+| Place an order (pieces, contact details, payment method; `?product=<slug>` preselects a piece) | `/order` |
 | Privacy Policy | `/privacy-policy` |
 
 SEO: per-product metadata and canonical URLs, Open Graph and Twitter images taken from product photos, Product and FAQ JSON-LD, `sitemap.xml` (including image entries), `robots.txt` (blocks `/admin`), and a generated default OG image. Photos are optimised by Cloudinary (AVIF/WebP, responsive widths) and lazy-loaded. Markup is semantic, there is a skip link, and the layout is responsive.
@@ -55,6 +56,7 @@ SEO: per-product metadata and canonical URLs, Open Graph and Twitter images take
 - **Products:** search and filter, create, edit and delete; name, slug, short and detailed description, category, optional price, published and featured; one-click publish/unpublish and feature/unfeature.
 - **Product images:** upload several at once (drag and drop or browse), choose the primary image, reorder by dragging or with the arrow buttons, remove images, edit alt text.
 - **Categories:** create, edit and delete (name, slug, description, sort order) and upload a **cover image**. Products in a deleted category become uncategorised; they are not deleted.
+- **Orders:** list with search and status filter, order details (pieces, prices at the time of ordering, customer details, payment method), status (New, Confirmed, Paid, Dispatched, Completed, Cancelled), private notes, a WhatsApp button to reply, and delete for spam or test orders. Requires the `20261218000000_orders.sql` migration.
 - **Settings:** business name, tagline and description, WhatsApp number, email, phone, address, Instagram link, **currency**, number format and opening hours.
 
 ---

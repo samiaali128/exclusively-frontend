@@ -208,7 +208,7 @@ function makeCertificateTexture() {
   g.fillRect(190, 172, 260, 3);
   g.fillStyle = "#5a4636";
   g.font = "400 24px Georgia, serif";
-  g.fillText("Ethically sourced · Fully documented", 320, 214);
+  g.fillText("Ethically sourced · Honestly described", 320, 214);
   g.fillText("Piece No. 0427", 320, 252);
   g.strokeStyle = "#3a1f14";
   g.lineWidth = 3;

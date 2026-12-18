@@ -234,12 +234,74 @@ export type Database = {
         };
         Relationships: [];
       };
+      orders: {
+        Row: {
+          id: string;
+          order_number: number;
+          status: string;
+          customer_name: string;
+          phone: string;
+          email: string;
+          city: string;
+          address: string;
+          notes: string;
+          payment_method: string;
+          currency: string;
+          total: number | null;
+          manager_notes: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: { [_ in never]: never };
+        Update: {
+          status?: string;
+          manager_notes?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      order_items: {
+        Row: {
+          id: string;
+          order_id: string;
+          product_id: string | null;
+          product_name: string;
+          product_slug: string;
+          unit_price: number | null;
+          quantity: number;
+          sort_order: number;
+        };
+        Insert: { [_ in never]: never };
+        Update: { [_ in never]: never };
+        Relationships: [
+          {
+            foreignKeyName: "order_items_order_id_fkey";
+            columns: ["order_id"];
+            isOneToOne: false;
+            referencedRelation: "orders";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {
       is_manager: { Args: Record<string, never>; Returns: boolean };
       set_primary_product_image: { Args: { p_image_id: string }; Returns: undefined };
       reorder_gallery_images: { Args: { p_image_ids: string[] }; Returns: undefined };
+      place_order: {
+        Args: {
+          p_customer_name: string;
+          p_phone: string;
+          p_email: string;
+          p_city: string;
+          p_address: string;
+          p_notes: string;
+          p_payment_method: string;
+          p_items: Json;
+        };
+        Returns: number;
+      };
       reorder_product_images: {
         Args: { p_product_id: string; p_image_ids: string[] };
         Returns: undefined;

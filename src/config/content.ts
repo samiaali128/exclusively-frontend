@@ -29,8 +29,8 @@ export const trustPoints: Feature[] = [
   },
   {
     icon: FileCheck,
-    title: "Documented provenance",
-    body: "Where required, permits and paperwork are supplied so ownership is clear and compliant.",
+    title: "Paperwork where required",
+    body: "If a species needs permits or paperwork, we tell you what is available for that piece before you decide.",
   },
   {
     icon: Award,
@@ -104,12 +104,12 @@ export const homeFaqs: Faq[] = [
   {
     question: "How do I buy a piece?",
     answer:
-      "There is no online checkout. Message us on WhatsApp from any product page and we will confirm availability, share additional photos and agree payment and delivery directly with you.",
+      "Message us on WhatsApp from any product page, or use \u201cOrder this piece\u201d to place an order online. Either way we confirm availability, the final price and delivery with you before any payment.",
   },
   {
     question: "Do you provide paperwork for protected species?",
     answer:
-      "Where a species is regulated, we supply the documentation required for lawful ownership and discuss any import or export requirements before you commit.",
+      "Ask us before you buy. If a species is regulated, we explain what paperwork is available for that particular piece and discuss any import or export rules before you commit.",
   },
   {
     question: "Can you ship internationally?",
@@ -136,7 +136,7 @@ export const contactFaqs: Faq[] = [
   {
     question: "What payment methods do you accept?",
     answer:
-      "Payment is arranged directly once you have confirmed a piece. We will share the available options during your enquiry.",
+      "Bank transfer, JazzCash or Easypaisa, cash on delivery, or payment in person. Payment is arranged once we have confirmed your order with you; no payment is taken on the website.",
   },
   ...homeFaqs.slice(2),
 ];
@@ -145,7 +145,7 @@ export const productInfo: Faq[] = [
   {
     question: "Provenance & documentation",
     answer:
-      "Every piece is ethically sourced. Any permits or paperwork required for the species are supplied with your purchase and can be reviewed before you buy.",
+      "Ask us about the history of any piece. If the species needs permits or paperwork, we tell you what is available before you buy, so you can decide with full information.",
   },
   {
     question: "Condition & care",

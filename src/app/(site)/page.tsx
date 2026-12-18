@@ -60,15 +60,19 @@ export default async function HomePage() {
     }
   }
 
-  const storyImages = all.filter((p) => p.primaryImage).slice(2, 4).map((p) => p.primaryImage!.url);
-  if (storyImages.length === 0) storyImages.push(...all.filter((p) => p.primaryImage).slice(0, 2).map((p) => p.primaryImage!.url));
+  // Photo sections lead with the manager's featured (starred) pieces, then the rest of the catalogue,
+  // so newly added items such as room ideas do not take over the home page.
+  const featuredIds = new Set(featured.map((p) => p.id));
+  const photoPool = [...featured, ...all.filter((p) => !featuredIds.has(p.id))].filter((p) => p.primaryImage);
+  const storyImages = photoPool.slice(2, 4).map((p) => p.primaryImage!.url);
+  if (storyImages.length === 0) storyImages.push(...photoPool.slice(0, 2).map((p) => p.primaryImage!.url));
 
   // Real counts only once the catalogue is big enough to be impressive; otherwise lead with the promise.
   const brandStats = [
     { value: "100%", label: "Ethically sourced" },
     { value: "1:1", label: "Personal service" },
     { value: "Global", label: "Secure delivery" },
-    { value: "Full", label: "Documented provenance" },
+    { value: "Clear", label: "Honest descriptions" },
   ];
   const stats =
     all.length >= 6 && categories.length >= 2
@@ -87,12 +91,12 @@ export default async function HomePage() {
     { src: "/images/site/showroom-peacock.jpg", alt: "A mounted peacock in an elegant showroom", title: "In the showroom" },
     { src: "/images/site/workshop-plaques-2.jpg", alt: "Rows of walnut, oak and olive wood plaques", title: "Walnut, oak and olive" },
     { src: "/images/site/lion-display.jpg", alt: "A mounted lion on a wooden display base", title: "Lion on display" },
-    ...all.flatMap((p) => p.images.slice(0, 1).map((img) => ({ src: img.url, alt: img.alt, title: p.name }))),
+    ...photoPool.flatMap((p) => p.images.slice(0, 1).map((img) => ({ src: img.url, alt: img.alt, title: p.name }))),
   ].slice(0, 5);
 
   // 3D showcase photos: real products first, then gallery photos, then workshop shots (4 chapters).
   const showcaseItems: ShowcaseItem[] = [
-    ...all.filter((p) => p.primaryImage).map((p) => ({ src: p.primaryImage!.url, alt: p.primaryImage!.alt, title: p.name, href: `/products/${p.slug}` })),
+    ...photoPool.map((p) => ({ src: p.primaryImage!.url, alt: p.primaryImage!.alt, title: p.name, href: `/products/${p.slug}` })),
     ...galleryImages.map((g) => ({ src: g.url, alt: g.title || "Gallery photo", title: g.title || settings.siteName })),
     { src: "/images/site/lion-display.jpg", alt: "A mounted lion on a wooden display base", title: "Lion on display" },
     { src: "/images/site/showroom-peacock.jpg", alt: "A mounted peacock in a showroom", title: "Peacock" },
@@ -129,7 +133,7 @@ export default async function HomePage() {
             </h1>
             <p className="animate-fade-up delay-2 mt-6 max-w-xl text-lg leading-relaxed text-white/75">
               A carefully curated collection of mounts, skulls and curiosities for collectors, interior
-              designers and natural-history enthusiasts. Every piece is documented and prepared to last.
+              designers and natural-history enthusiasts. Every piece is honestly described and prepared to last.
             </p>
             <ul className="animate-fade-up delay-2 mt-7 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/80">
               {["Ethically and legally sourced", "Paperwork where required", "Secure worldwide delivery"].map((t) => (
@@ -191,8 +195,8 @@ export default async function HomePage() {
                 <ShieldCheck className="size-5" aria-hidden />
               </span>
               <span className="text-sm leading-tight">
-                <strong className="block">Documented provenance</strong>
-                <span className="text-stone">Paperwork supplied</span>
+                <strong className="block">Honest descriptions</strong>
+                <span className="text-stone">Ask us anything before you buy</span>
               </span>
             </div>
           </div>
@@ -220,7 +224,7 @@ export default async function HomePage() {
         <Marquee
           items={[
             { icon: Leaf, t: "Ethically sourced" },
-            { icon: FileCheck, t: "Documented provenance" },
+            { icon: FileCheck, t: "Paperwork where required" },
             { icon: Award, t: "Museum-standard craft" },
             { icon: Truck, t: "Worldwide delivery" },
             { icon: Handshake, t: "Personal service" },
@@ -452,7 +456,7 @@ export default async function HomePage() {
           </h2>
           <p className="mt-5 text-lg leading-relaxed text-stone">
             {settings.siteName} exists to celebrate the natural world responsibly. We curate pieces for
-            collectors, designers and enthusiasts, and every one is documented, honestly described and
+            collectors, designers and enthusiasts, and every one is honestly described and
             prepared to last for generations.
           </p>
           <ul className="mt-6 space-y-3">
@@ -573,7 +577,7 @@ export default async function HomePage() {
             <span className="gradient-text">Sourced</span> <span className="text-outline">with</span> integrity.
           </p>
           <p className="mx-auto mt-6 max-w-xl text-white/70">
-            Ethical, documented and built to last. That is the standard behind everything in our collection.
+            Ethical, honestly described and built to last. That is the standard behind everything in our collection.
           </p>
         </div>
       </section>

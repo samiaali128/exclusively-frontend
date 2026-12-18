@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Feather, Plus } from "lucide-react";
 import { requireManager } from "@/lib/admin/auth";
 import { adminListProducts, adminStats } from "@/lib/admin/queries";
+import { adminCountNewOrders } from "@/lib/admin/orders";
 import { formatDate } from "@/lib/format";
 import { buttonClasses } from "@/components/ui/button";
 import { AdminPageHeader, Panel, StatusBadge } from "@/components/admin/admin-page-header";
@@ -12,10 +13,11 @@ export const metadata: Metadata = { title: "Overview" };
 
 export default async function AdminOverviewPage() {
   await requireManager();
-  const [stats, products] = await Promise.all([adminStats(), adminListProducts()]);
+  const [stats, products, newOrders] = await Promise.all([adminStats(), adminListProducts(), adminCountNewOrders()]);
   const recent = products.slice(0, 6);
 
   const cards = [
+    { label: "New orders", value: newOrders, href: "/admin/orders?status=new" },
     { label: "Total products", value: stats.total, href: "/admin/products" },
     { label: "Published", value: stats.published, href: "/admin/products?status=published" },
     { label: "Drafts", value: stats.drafts, href: "/admin/products?status=draft" },
@@ -27,7 +29,7 @@ export default async function AdminOverviewPage() {
     <>
       <AdminPageHeader
         title="Overview"
-        description="Manage your catalogue: products, images and categories."
+        description="Manage orders and your catalogue: products, images and categories."
         actions={
           <Link href="/admin/products/new" className={buttonClasses()}>
             <Plus className="size-4" aria-hidden /> Add product
@@ -35,7 +37,7 @@ export default async function AdminOverviewPage() {
         }
       />
 
-      <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
+      <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-6">
         {cards.map((card) => (
           <li key={card.label}>
             <Link href={card.href} className="block rounded-lg border border-ink/10 bg-white p-5 shadow-sm hover:border-brass">

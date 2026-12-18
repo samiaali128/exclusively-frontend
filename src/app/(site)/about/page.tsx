@@ -19,7 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const principles = [
   { value: "Ethical", label: "No animal is ever taken for taxidermy" },
-  { value: "Legal", label: "Paperwork supplied for regulated species" },
+  { value: "Open", label: "Paperwork questions answered before you buy" },
   { value: "Lasting", label: "Archival materials and careful preparation" },
   { value: "Personal", label: "Direct contact from enquiry to delivery" },
 ];
