@@ -107,7 +107,7 @@ export default async function ContactPage() {
                   <a key={l.href} href={l.href} className="mt-1 block text-lg font-medium hover:text-moss">{l.label}</a>
                 ))
               ) : m.href ? (
-                <a href={m.href} className="mt-1 block break-words text-lg font-medium hover:text-moss">{m.value}</a>
+                <a href={m.href} className="mt-1 block text-lg font-medium break-all hover:text-moss">{m.value}</a>
               ) : (
                 <p className="mt-1 text-lg font-medium">{m.value}</p>
               )}

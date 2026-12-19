@@ -74,8 +74,8 @@ export async function SiteFooter() {
             )}
             {contact.email && (
               <li>
-                <a href={`mailto:${contact.email}`} className={`inline-flex items-center gap-2 ${linkClass}`}>
-                  <Mail className="size-4" aria-hidden /> {contact.email}
+                <a href={`mailto:${contact.email}`} className={`inline-flex max-w-full items-start gap-2 ${linkClass}`}>
+                  <Mail className="mt-0.5 size-4 shrink-0" aria-hidden /> <span className="min-w-0 break-all">{contact.email}</span>
                 </a>
               </li>
             )}
