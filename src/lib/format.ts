@@ -15,6 +15,18 @@ export function formatPrice(price: number | null, { currency, locale }: MoneyFor
   }
 }
 
+/**
+ * The Phone setting may hold more than one number, separated by commas, e.g.
+ * "+92 332 7660755, +92 300 1234567". Returns each with a tel: link.
+ */
+export function phoneNumbers(value: string): { label: string; href: string }[] {
+  return value
+    .split(/[,;\n]/)
+    .map((n) => n.trim())
+    .filter((n) => /\d{5,}/.test(n.replace(/\D/g, "")))
+    .map((label) => ({ label, href: `tel:${label.replace(/[^\d+]/g, "")}` }));
+}
+
 export function formatDate(iso: string, locale = "en-GB"): string {
   try {
     return new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric" }).format(new Date(iso));

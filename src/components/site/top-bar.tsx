@@ -1,5 +1,6 @@
 import { Clock, Mail, Phone } from "lucide-react";
 import { getSiteSettings } from "@/lib/settings/queries";
+import { phoneNumbers } from "@/lib/format";
 import { generalEnquiryLink } from "@/lib/whatsapp";
 import { WhatsAppIcon } from "@/components/whatsapp/whatsapp-icon";
 import { SocialIcon, socialLinks } from "./social-icons";
@@ -20,13 +21,13 @@ export async function TopBar() {
           )}
         </p>
         <ul className="flex items-center gap-6">
-          {settings.phone && (
-            <li>
-              <a href={`tel:${settings.phone.replace(/[^\d+]/g, "")}`} className="inline-flex items-center gap-1.5 hover:text-white">
-                <Phone className="size-3.5" aria-hidden /> {settings.phone}
+          {phoneNumbers(settings.phone).map((phone) => (
+            <li key={phone.href}>
+              <a href={phone.href} className="inline-flex items-center gap-1.5 hover:text-white">
+                <Phone className="size-3.5" aria-hidden /> {phone.label}
               </a>
             </li>
-          )}
+          ))}
           {settings.email && (
             <li>
               <a href={`mailto:${settings.email}`} className="inline-flex items-center gap-1.5 hover:text-white">

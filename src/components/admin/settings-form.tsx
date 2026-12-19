@@ -70,7 +70,8 @@ export function SettingsForm({ settings }: { settings: SiteSettings }) {
               </div>
               <div>
                 <label htmlFor="contact_phone" className="field-label">Phone</label>
-                <input id="contact_phone" name="contact_phone" maxLength={40} defaultValue={settings.phone} className="field-input" {...bad("contact_phone")} />
+                <input id="contact_phone" name="contact_phone" maxLength={40} defaultValue={settings.phone} className="field-input" placeholder="+92 300 1234567" {...bad("contact_phone")} />
+                <p className="field-hint">For two numbers, separate them with a comma.</p>
                 <FieldError id="contact_phone-error" message={errors.contact_phone} />
               </div>
             </div>

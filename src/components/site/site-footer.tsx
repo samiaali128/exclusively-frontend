@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Mail, MapPin, Phone } from "lucide-react";
 import { siteConfig } from "@/config/site";
 import { getSiteSettings } from "@/lib/settings/queries";
+import { phoneNumbers } from "@/lib/format";
 import { getCategoriesWithCounts } from "@/lib/catalog/queries";
 import { generalEnquiryLink } from "@/lib/whatsapp";
 import { WhatsAppIcon } from "@/components/whatsapp/whatsapp-icon";
@@ -78,13 +79,13 @@ export async function SiteFooter() {
                 </a>
               </li>
             )}
-            {contact.phone && (
-              <li>
-                <a href={`tel:${contact.phone.replace(/[^\d+]/g, "")}`} className={`inline-flex items-center gap-2 ${linkClass}`}>
-                  <Phone className="size-4" aria-hidden /> {contact.phone}
+            {phoneNumbers(contact.phone).map((phone) => (
+              <li key={phone.href}>
+                <a href={phone.href} className={`inline-flex items-center gap-2 ${linkClass}`}>
+                  <Phone className="size-4" aria-hidden /> {phone.label}
                 </a>
               </li>
-            )}
+            ))}
             {contact.address && (
               <li className="flex items-start gap-2">
                 <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden /> {contact.address}

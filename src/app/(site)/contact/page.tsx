@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Clock, Mail, MapPin, Phone } from "lucide-react";
 import { contactFaqs, enquirySteps } from "@/config/content";
 import { getSiteSettings } from "@/lib/settings/queries";
+import { phoneNumbers } from "@/lib/format";
 import { PageHeader } from "@/components/site/page-header";
 import { WhatsAppButton } from "@/components/whatsapp/whatsapp-button";
 import { WhatsAppIcon } from "@/components/whatsapp/whatsapp-icon";
@@ -17,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-type Method = { icon: React.ReactNode; label: string; value: string; href?: string; note?: string };
+type Method = { icon: React.ReactNode; label: string; value: string; href?: string; links?: { label: string; href: string }[]; note?: string };
 
 export default async function ContactPage() {
   const settings = await getSiteSettings();
@@ -38,11 +39,11 @@ export default async function ContactPage() {
       href: `mailto:${contact.email}`,
       note: "For detailed requests and documents.",
     },
-    contact.phone && {
+    phoneNumbers(contact.phone).length > 0 && {
       icon: <Phone className="size-5" aria-hidden />,
       label: "Phone",
       value: contact.phone,
-      href: `tel:${contact.phone.replace(/[^\d+]/g, "")}`,
+      links: phoneNumbers(contact.phone),
       note: "During business hours.",
     },
     contact.address && {
@@ -101,7 +102,11 @@ export default async function ContactPage() {
                 {m.icon}
               </span>
               <h3 className="mt-4 text-sm font-semibold tracking-wide text-stone uppercase">{m.label}</h3>
-              {m.href ? (
+              {m.links ? (
+                m.links.map((l) => (
+                  <a key={l.href} href={l.href} className="mt-1 block text-lg font-medium hover:text-moss">{l.label}</a>
+                ))
+              ) : m.href ? (
                 <a href={m.href} className="mt-1 block break-words text-lg font-medium hover:text-moss">{m.value}</a>
               ) : (
                 <p className="mt-1 text-lg font-medium">{m.value}</p>
