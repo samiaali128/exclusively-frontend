@@ -63,6 +63,7 @@ async function OrderContent({ searchParams }: Pick<PageProps<"/order">, "searchP
       locale={settings.locale}
       whatsappNumber={settings.whatsappNumber}
       siteName={settings.siteName}
+      bankDetails={settings.bankDetails}
     />
   );
 }

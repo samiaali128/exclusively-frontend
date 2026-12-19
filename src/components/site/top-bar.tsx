@@ -2,6 +2,7 @@ import { Clock, Mail, Phone } from "lucide-react";
 import { getSiteSettings } from "@/lib/settings/queries";
 import { generalEnquiryLink } from "@/lib/whatsapp";
 import { WhatsAppIcon } from "@/components/whatsapp/whatsapp-icon";
+import { SocialIcon, socialLinks } from "./social-icons";
 
 export async function TopBar() {
   const settings = await getSiteSettings();
@@ -40,6 +41,20 @@ export async function TopBar() {
               </a>
             </li>
           )}
+          {socialLinks(settings).map((link) => (
+            <li key={link.network} className="-ml-3">
+              <a
+                href={link.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`${settings.siteName} on ${link.label}`}
+                title={link.label}
+                className="inline-flex items-center hover:text-white"
+              >
+                <SocialIcon network={link.network} className="size-3.5" />
+              </a>
+            </li>
+          ))}
         </ul>
       </div>
     </div>

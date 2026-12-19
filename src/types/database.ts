@@ -197,6 +197,9 @@ export type Database = {
           contact_phone: string;
           contact_address: string;
           instagram_url: string;
+          tiktok_url: string;
+          facebook_url: string;
+          bank_details: string;
           currency: string;
           locale: string;
           business_hours: Json;
@@ -212,6 +215,9 @@ export type Database = {
           contact_phone?: string;
           contact_address?: string;
           instagram_url?: string;
+          tiktok_url?: string;
+          facebook_url?: string;
+          bank_details?: string;
           currency?: string;
           locale?: string;
           business_hours?: Json;
@@ -227,6 +233,9 @@ export type Database = {
           contact_phone?: string;
           contact_address?: string;
           instagram_url?: string;
+          tiktok_url?: string;
+          facebook_url?: string;
+          bank_details?: string;
           currency?: string;
           locale?: string;
           business_hours?: Json;

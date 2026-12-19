@@ -34,6 +34,9 @@ export const defaultSettings: SiteSettings = {
   phone: "",
   address: "",
   instagram: "",
+  tiktok: "",
+  facebook: "",
+  bankDetails: "",
   currency: "GBP",
   locale: "en-GB",
   businessHours: [

@@ -21,6 +21,10 @@ export function mapSettings(row: Tables<"site_settings">): SiteSettings {
     phone: row.contact_phone,
     address: row.contact_address,
     instagram: row.instagram_url,
+    // `?? ""` keeps the site working until the 20261219 migration has been run.
+    tiktok: row.tiktok_url ?? "",
+    facebook: row.facebook_url ?? "",
+    bankDetails: row.bank_details ?? "",
     currency: row.currency,
     locale: row.locale,
     businessHours: parseHours(row.business_hours),

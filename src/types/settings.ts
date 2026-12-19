@@ -11,6 +11,10 @@ export type SiteSettings = {
   phone: string;
   address: string;
   instagram: string;
+  tiktok: string;
+  facebook: string;
+  /** Shown to customers who choose bank transfer. Empty hides it. */
+  bankDetails: string;
   currency: string;
   locale: string;
   businessHours: BusinessHours[];

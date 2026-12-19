@@ -5,6 +5,7 @@ import { getSiteSettings } from "@/lib/settings/queries";
 import { PageHeader } from "@/components/site/page-header";
 import { WhatsAppButton } from "@/components/whatsapp/whatsapp-button";
 import { WhatsAppIcon } from "@/components/whatsapp/whatsapp-icon";
+import { SocialLinks, socialLinks } from "@/components/site/social-icons";
 import { FaqJsonLd, FaqList, SectionHeading, StepList } from "@/components/site/sections";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -85,6 +86,12 @@ export default async function ContactPage() {
               ))}
             </dl>
           </div>
+          {socialLinks(settings).length > 0 && (
+            <div className="mt-8 border-t border-white/20 pt-6">
+              <h3 className="text-base font-semibold">Follow us</h3>
+              <SocialLinks settings={settings} className="mt-3" buttonClassName="bg-white/15 text-white hover:bg-white/25" />
+            </div>
+          )}
         </div>
 
         <ul className="grid gap-4 sm:grid-cols-2">

@@ -30,11 +30,13 @@ type Props = {
   locale: string;
   whatsappNumber: string;
   siteName: string;
+  /** Shown after ordering when the customer chose bank transfer. */
+  bankDetails: string;
 };
 
 const emptyDetails = { customer_name: "", phone: "", email: "", city: "", address: "", notes: "", payment_method: "" };
 
-export function OrderForm({ products, initialProductId, currency, locale, whatsappNumber, siteName }: Props) {
+export function OrderForm({ products, initialProductId, currency, locale, whatsappNumber, siteName, bankDetails }: Props) {
   const [state, action, pending] = useActionState<PlaceOrderState, FormData>(placeOrder, null);
   const [rows, setRows] = useState<Row[]>([
     { key: 0, productId: initialProductId ?? "", quantity: 1, picking: !initialProductId },
@@ -75,6 +77,16 @@ export function OrderForm({ products, initialProductId, currency, locale, whatsa
           We will check availability and contact you on WhatsApp to confirm the order, the final price, delivery and
           payment details. No payment has been taken.
         </p>
+        {details.payment_method === "bank_transfer" && bankDetails && (
+          <div className="mt-6 rounded-xl border border-ink/10 bg-parchment p-4 text-left">
+            <p className="font-semibold">Bank transfer details</p>
+            <p className="mt-2 font-mono text-sm leading-relaxed whitespace-pre-line select-all">{bankDetails}</p>
+            <p className="mt-3 text-xs text-stone">
+              Please transfer only after we have confirmed your order and the final amount on WhatsApp. Use order number
+              #{state.orderNumber} as the payment reference.
+            </p>
+          </div>
+        )}
         <div className="mt-8 flex flex-col items-center gap-3">
           {whatsappHref && (
             <a href={whatsappHref} target="_blank" rel="noopener noreferrer" className={buttonClasses({ variant: "whatsapp", size: "lg" })}>

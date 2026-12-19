@@ -12,6 +12,32 @@ export type SettingsFormState = ActionResult | null;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/**
+ * Read a social profile link: adds https:// when missing and drops tracking
+ * parameters (e.g. TikTok's ?_r=1&_t=...) so the stored link is clean.
+ */
+function readSocialUrl(formData: FormData, field: string, example: string, errors: FieldErrors): string {
+  let value = sanitizeText(formData.get(field));
+  if (!value) return "";
+  if (!/^https?:\/\//i.test(value)) value = `https://${value}`;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("protocol");
+    url.protocol = "https:";
+    url.search = "";
+    url.hash = "";
+    value = url.toString();
+  } catch {
+    errors.add(field, `Enter a valid link, e.g. ${example}`);
+    return "";
+  }
+  if (value.length > 300) {
+    errors.add(field, "That link is too long.");
+    return "";
+  }
+  return value;
+}
+
 export async function saveSettings(_prev: SettingsFormState, formData: FormData): Promise<SettingsFormState> {
   try {
     const { supabase } = await authorizeManager();
@@ -43,20 +69,10 @@ export async function saveSettings(_prev: SettingsFormState, formData: FormData)
     const phone = readText(formData, "contact_phone", { label: "Phone", max: 40 }, errors);
     const address = readText(formData, "contact_address", { label: "Address", max: 200 }, errors);
 
-    let instagram = sanitizeText(formData.get("instagram_url"));
-    if (instagram) {
-      if (!/^https?:\/\//i.test(instagram)) instagram = `https://${instagram}`;
-      try {
-        const url = new URL(instagram);
-        if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("protocol");
-        url.protocol = "https:";
-        instagram = url.toString();
-        if (instagram.length > 300) errors.add("instagram_url", "That link is too long.");
-      } catch {
-        errors.add("instagram_url", "Enter a valid link, e.g. https://instagram.com/yourname");
-        instagram = "";
-      }
-    }
+    const instagram = readSocialUrl(formData, "instagram_url", "https://instagram.com/yourname", errors);
+    const tiktok = readSocialUrl(formData, "tiktok_url", "https://www.tiktok.com/@yourname", errors);
+    const facebook = readSocialUrl(formData, "facebook_url", "https://www.facebook.com/yourpage", errors);
+    const bankDetails = readText(formData, "bank_details", { label: "Bank transfer details", max: 600, multiline: true }, errors);
 
     const currency = sanitizeText(formData.get("currency")).toUpperCase();
     if (!CURRENCIES.some((c) => c.code === currency)) errors.add("currency", "Choose a currency from the list.");
@@ -95,6 +111,9 @@ export async function saveSettings(_prev: SettingsFormState, formData: FormData)
         contact_phone: phone,
         contact_address: address,
         instagram_url: instagram,
+        tiktok_url: tiktok,
+        facebook_url: facebook,
+        bank_details: bankDetails,
         currency,
         locale,
         business_hours: hours,

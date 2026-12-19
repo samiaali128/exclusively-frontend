@@ -79,11 +79,47 @@ export function SettingsForm({ settings }: { settings: SiteSettings }) {
               <input id="contact_address" name="contact_address" maxLength={200} defaultValue={settings.address} className="field-input" placeholder="e.g. By appointment only" {...bad("contact_address")} />
               <FieldError id="contact_address-error" message={errors.contact_address} />
             </div>
+          </div>
+        </Panel>
+
+        <Panel title="Social media">
+          <div className="space-y-5">
+            <p className="text-sm text-stone">Icons for these appear in the website footer and on the contact page. Leave a link blank to hide its icon.</p>
             <div>
               <label htmlFor="instagram_url" className="field-label">Instagram link</label>
               <input id="instagram_url" name="instagram_url" inputMode="url" maxLength={300} defaultValue={settings.instagram} className="field-input" placeholder="https://instagram.com/yourname" {...bad("instagram_url")} />
               <FieldError id="instagram_url-error" message={errors.instagram_url} />
             </div>
+            <div>
+              <label htmlFor="tiktok_url" className="field-label">TikTok link</label>
+              <input id="tiktok_url" name="tiktok_url" inputMode="url" maxLength={300} defaultValue={settings.tiktok} className="field-input" placeholder="https://www.tiktok.com/@yourname" {...bad("tiktok_url")} />
+              <FieldError id="tiktok_url-error" message={errors.tiktok_url} />
+            </div>
+            <div>
+              <label htmlFor="facebook_url" className="field-label">Facebook link</label>
+              <input id="facebook_url" name="facebook_url" inputMode="url" maxLength={300} defaultValue={settings.facebook} className="field-input" placeholder="https://www.facebook.com/yourpage" {...bad("facebook_url")} />
+              <FieldError id="facebook_url-error" message={errors.facebook_url} />
+            </div>
+          </div>
+        </Panel>
+
+        <Panel title="Payments">
+          <div>
+            <label htmlFor="bank_details" className="field-label">Bank transfer details</label>
+            <textarea
+              id="bank_details"
+              name="bank_details"
+              rows={5}
+              maxLength={600}
+              defaultValue={settings.bankDetails}
+              className="field-input font-mono text-sm"
+              placeholder={"Account title: …\nBank: …\nAccount number: …\nIBAN: …"}
+              {...bad("bank_details")}
+            />
+            <p className="field-hint">
+              Shown to customers who choose “Bank transfer”, on the order confirmation after they place an order. Leave blank to hide it.
+            </p>
+            <FieldError id="bank_details-error" message={errors.bank_details} />
           </div>
         </Panel>
 

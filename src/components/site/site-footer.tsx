@@ -6,10 +6,11 @@ import { getSiteSettings } from "@/lib/settings/queries";
 import { getCategoriesWithCounts } from "@/lib/catalog/queries";
 import { generalEnquiryLink } from "@/lib/whatsapp";
 import { WhatsAppIcon } from "@/components/whatsapp/whatsapp-icon";
+import { SocialLinks } from "./social-icons";
 
 export async function SiteFooter() {
   const settings = await getSiteSettings();
-  const contact = { email: settings.email, phone: settings.phone, address: settings.address, instagram: settings.instagram };
+  const contact = { email: settings.email, phone: settings.phone, address: settings.address };
   const whatsapp = generalEnquiryLink(settings);
   const categories = (await getCategoriesWithCounts()).slice(0, 6);
   const linkClass = "text-white/70 transition-colors hover:text-white";
@@ -29,11 +30,7 @@ export async function SiteFooter() {
             {settings.tagline}. A curated collection of taxidermy, skulls and natural-history curiosities for
             collectors, designers and enthusiasts.
           </p>
-          {contact.instagram && (
-            <a href={contact.instagram} target="_blank" rel="noopener noreferrer" className={`mt-4 inline-block text-sm ${linkClass}`}>
-              Follow us on Instagram
-            </a>
-          )}
+          <SocialLinks settings={settings} className="mt-5" />
         </div>
 
         <nav aria-label="Footer">
